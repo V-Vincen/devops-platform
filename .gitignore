@@ -16,6 +16,7 @@ frontend/**/*.tsbuildinfo
 !.env.example
 !.env.*.example
 LOCAL_CREDENTIALS.txt
+/家庭公网实施方案.md
 **/application-local.yml
 **/application-local.yaml
 **/application-local.properties
@@ -41,8 +42,7 @@ id_rsa.*
 
 # Local tooling and diagnostics
 /.lithe/
-/.codex/hooks.json
-/.codex/hooks/
+/.codex/
 *.log
 *.log.*
 *.hprof
