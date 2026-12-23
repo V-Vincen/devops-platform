@@ -1,19 +1,24 @@
 # Java / Maven
 backend/target/
-backend/.idea/
+backend/src/main/resources/rebel.xml
 *.class
 
 # Frontend
 frontend/node_modules/
 frontend/dist/
 frontend/.vite/
+frontend/coverage/
+frontend/**/*.tsbuildinfo
 
 # Local configuration and secrets
 .env
 .env.*
 !.env.example
+!.env.*.example
 LOCAL_CREDENTIALS.txt
 **/application-local.yml
+**/application-local.yaml
+**/application-local.properties
 **/secrets/
 *.pem
 *.key
@@ -33,6 +38,15 @@ id_rsa.*
 .fastRequest/
 **/__pycache__/
 *.py[cod]
+
+# Local tooling and diagnostics
+/.lithe/
+/.codex/hooks.json
+/.codex/hooks/
+*.log
+*.log.*
+*.hprof
+hs_err_pid*
 
 # IDE and OS
 .idea/
