@@ -9,8 +9,10 @@
 【本期必须】
 
 - 为 Maven、Docker 仓库制定可审计的清理策略，不直接删除现有制品。
-- 将 `devops-nexus-data`、独立 `nexus` 数据库和 `infra/nexus/.env` 组成同一恢复点。
+- 将 `devops-nexus-data`、独立 `nexus` 数据库和 `infra/.env.infra` 组成同一恢复点。
 - 在不影响原 Nexus 的隔离副本中验证备份可恢复。
+
+当前统一基础设施文件为 `infra/.env.infra`；初始化、备份和恢复脚本均读取该文件。运行前应核对配置与实际服务一致，并将该文件受保护地纳入同一恢复点。
 
 【实施参考】
 
@@ -130,6 +132,8 @@
 ## 6. 一致性备份
 
 备份脚本使用本项目固定的 Nexus 镜像归档数据卷，并使用 PostgreSQL `pg_dump` 自定义格式归档独立数据库。原 Nexus 在归档窗口内短暂停止，以使 Blob Store 与元数据保持同一时间点。
+
+脚本使用 `infra/.env.infra` 启停 Nexus 并生成配置副本；该文件会随备份脚本纳入恢复点，仍须单独保护备份副本。
 
 ```bash
 cd /Users/vincent/Projects/AiCode/devops/devops-platform

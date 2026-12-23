@@ -50,6 +50,19 @@ class JenkinsHttpClientTest {
     }
 
     @Test
+    void shouldPassGitCredentialReferenceButRejectCredentialContents() {
+        JenkinsHttpClient client = new JenkinsHttpClient(HttpClient.newHttpClient(),
+                URI.create("http://127.0.0.1:" + server.getAddress().getPort()), "jenkins", "test-token", Duration.ofSeconds(3));
+        assertEquals(201, client.triggerBuild(new JenkinsBuildRequest("devops-platform",
+                Map.of("GIT_CREDENTIALS_ID", "github-demo-read"))).statusCode());
+        assertTrue(query.get().contains("GIT_CREDENTIALS_ID=github-demo-read"));
+        for (String name : new String[]{"GIT_CREDENTIALS", "GIT_CREDENTIALS_ID_SECRET", "PASSWORD", "PRIVATE_KEY", "API_TOKEN"}) {
+            assertThrows(IllegalArgumentException.class,
+                    () -> client.triggerBuild(new JenkinsBuildRequest("devops-platform", Map.of(name, "blocked-value"))));
+        }
+    }
+
+    @Test
     void shouldRejectSensitiveBuildParameter() {
         JenkinsHttpClient client = new JenkinsHttpClient(HttpClient.newHttpClient(),
                 URI.create("http://127.0.0.1:" + server.getAddress().getPort()), "jenkins", "test-token", Duration.ofSeconds(3));

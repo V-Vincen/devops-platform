@@ -1,7 +1,5 @@
 package com.vincent.devops.integration.github;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.vincent.devops.releaseconfig.dto.WebhookReleaseTarget;
 import com.vincent.devops.releaseconfig.mapper.ReleaseConfigurationMapper;
 import com.vincent.devops.releaseexecution.dto.CreatePipelineRunRequest;
@@ -9,6 +7,9 @@ import com.vincent.devops.releaseexecution.dto.PipelineRunResponse;
 import com.vincent.devops.releaseexecution.service.ReleaseExecutionService;
 import org.springframework.stereotype.Service;
 import org.springframework.util.AntPathMatcher;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -18,7 +19,7 @@ import java.util.Map;
 /** 将已验签的 GitHub push 事件匹配到平台构建记录。 */
 @Service
 public class GitHubWebhookProcessor {
-    private static final ObjectMapper OBJECT_MAPPER = new ObjectMapper();
+    private static final JsonMapper JSON_MAPPER = new JsonMapper();
     private final ReleaseConfigurationMapper releaseConfigurationMapper;
     private final ReleaseExecutionService releaseExecutionService;
     private final AntPathMatcher pathMatcher = new AntPathMatcher("/");
@@ -71,24 +72,24 @@ public class GitHubWebhookProcessor {
     }
 
     private static boolean branchMatches(String defaultBranch, String gitRef) {
-        return defaultBranch != null && gitRef != null
-                && ("refs/heads/" + defaultBranch).equals(gitRef);
+        return defaultBranch != null && ("refs/heads/" + defaultBranch).equals(gitRef);
     }
 
     private List<String> parseRules(String value) {
         try {
-            JsonNode root = OBJECT_MAPPER.readTree(value);
+            JsonNode root = JSON_MAPPER.readTree(value);
             if (root == null || !root.isArray()) {
                 return List.of();
             }
             List<String> rules = new ArrayList<>();
             for (JsonNode rule : root) {
-                if (rule.isTextual() && !rule.textValue().isBlank()) {
-                    rules.add(normalizePath(rule.textValue()));
+                String ruleValue = rule.isString() ? rule.stringValue() : null;
+                if (ruleValue != null && !ruleValue.isBlank()) {
+                    rules.add(normalizePath(ruleValue));
                 }
             }
             return rules;
-        } catch (com.fasterxml.jackson.core.JsonProcessingException exception) {
+        } catch (JacksonException exception) {
             return List.of();
         }
     }

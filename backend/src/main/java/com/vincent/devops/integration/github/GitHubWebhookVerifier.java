@@ -1,8 +1,9 @@
 package com.vincent.devops.integration.github;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import org.springframework.stereotype.Component;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
 
 import javax.crypto.Mac;
 import javax.crypto.spec.SecretKeySpec;
@@ -18,10 +19,11 @@ import java.util.Set;
 public class GitHubWebhookVerifier {
     private static final String EVENT_PUSH = "push";
     private static final String SIGNATURE_PREFIX = "sha256=";
-    private final ObjectMapper objectMapper;
+    private final JsonMapper jsonMapper;
 
-    public GitHubWebhookVerifier(ObjectMapper objectMapper) {
-        this.objectMapper = objectMapper;
+    /** 使用 Boot 4 自动装配的 JSON 映射器，确保回调解析与 Web 层使用同一套配置。 */
+    public GitHubWebhookVerifier(JsonMapper jsonMapper) {
+        this.jsonMapper = jsonMapper;
     }
 
     public GitHubWebhookEvent verifyAndParse(String eventName, String deliveryId, String signature,
@@ -37,7 +39,7 @@ public class GitHubWebhookVerifier {
         }
         verifySignature(signature, payload, secret);
         try {
-            JsonNode root = objectMapper.readTree(payload);
+            JsonNode root = jsonMapper.readTree(payload);
             String repositoryKey = text(root.at("/repository/full_name"));
             String gitRef = text(root.at("/ref"));
             String commitSha = text(root.at("/after"));
@@ -52,7 +54,7 @@ public class GitHubWebhookVerifier {
             }
             return new GitHubWebhookEvent(deliveryId.trim(), repositoryKey, gitRef, commitSha,
                     List.copyOf(changedFiles));
-        } catch (com.fasterxml.jackson.core.JsonProcessingException exception) {
+        } catch (JacksonException exception) {
             throw new IllegalArgumentException("GitHub Webhook 请求体不是合法 JSON");
         }
     }
@@ -79,14 +81,16 @@ public class GitHubWebhookVerifier {
     private static void addTextArray(JsonNode array, Set<String> target) {
         if (array.isArray()) {
             for (JsonNode item : array) {
-                if (item.isTextual() && !item.textValue().isBlank()) {
-                    target.add(item.textValue());
+                String value = text(item);
+                if (value != null) {
+                    target.add(value);
                 }
             }
         }
     }
 
     private static String text(JsonNode node) {
-        return node.isTextual() && !node.textValue().isBlank() ? node.textValue() : null;
+        String value = node.isString() ? node.stringValue() : null;
+        return value != null && !value.isBlank() ? value : null;
     }
 }

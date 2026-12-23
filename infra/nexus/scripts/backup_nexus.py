@@ -25,7 +25,7 @@ from pathlib import Path
 
 PROJECT_ROOT = Path(__file__).resolve().parents[3]
 NEXUS_DIR = PROJECT_ROOT / "infra" / "nexus"
-NEXUS_ENV_PATH = NEXUS_DIR / ".env"
+NEXUS_ENV_PATH = PROJECT_ROOT / "infra" / ".env.infra"
 DEFAULT_BACKUP_ROOT = Path.home() / ".codex" / "backups"
 NEXUS_CONTAINER = "devops-nexus"
 POSTGRES_CONTAINER = "devops-postgres"

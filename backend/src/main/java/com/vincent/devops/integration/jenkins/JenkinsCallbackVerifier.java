@@ -1,8 +1,9 @@
 package com.vincent.devops.integration.jenkins;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import org.springframework.stereotype.Component;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
 
 import javax.crypto.Mac;
 import javax.crypto.spec.SecretKeySpec;
@@ -15,16 +16,17 @@ import java.util.Set;
 @Component
 public class JenkinsCallbackVerifier {
     private static final Set<String> STATUSES = Set.of("PENDING", "RUNNING", "SUCCESS", "FAILED", "CANCELED");
-    private final ObjectMapper objectMapper;
+    private final JsonMapper jsonMapper;
 
-    public JenkinsCallbackVerifier(ObjectMapper objectMapper) {
-        this.objectMapper = objectMapper;
+    /** 使用 Boot 4 自动装配的 JSON 映射器，避免依赖已不再默认提供的 Jackson 2 Bean。 */
+    public JenkinsCallbackVerifier(JsonMapper jsonMapper) {
+        this.jsonMapper = jsonMapper;
     }
 
     public JenkinsCallbackEvent verifyAndParse(String signature, String payload, String secret) {
         verifySignature(signature, payload, secret);
         try {
-            JsonNode root = objectMapper.readTree(payload);
+            JsonNode root = jsonMapper.readTree(payload);
             Long projectId = positiveLong(root.path("projectId"));
             Long serviceId = positiveLong(root.path("serviceId"));
             Long pipelineRunId = positiveLong(root.path("pipelineRunId"));
@@ -45,11 +47,24 @@ public class JenkinsCallbackVerifier {
                     || imageRepository.length() > 500 || imageTag.length() > 255)) {
                 throw new IllegalArgumentException("Jenkins 镜像回调中的镜像信息格式不正确");
             }
+            String deploymentStatus = text(root.path("deploymentStatus"));
+            String releaseName = text(root.path("helmReleaseName"));
+            Long revision = positiveLong(root.path("helmRevision"));
+            if (revision != null && revision > Integer.MAX_VALUE) {
+                throw new IllegalArgumentException("Helm 版本超出允许范围");
+            }
+            if (deploymentStatus != null && (!containsImageArtifact || !"SUCCESS".equals(status)
+                    || !Set.of("SUCCESS", "FAILED").contains(deploymentStatus)
+                    || releaseName == null || !releaseName.matches("[a-z0-9](?:[a-z0-9.-]{0,51}[a-z0-9])?")
+                    || ("SUCCESS".equals(deploymentStatus) && (revision == null || revision > Integer.MAX_VALUE)))) {
+                throw new IllegalArgumentException("Jenkins 部署回调必须关联已发布镜像、合法 Release 和版本");
+            }
             return new JenkinsCallbackEvent(projectId, serviceId, pipelineRunId, status,
                     text(root.path("jobName")), positiveLong(root.path("buildNumber")),
                     text(root.path("buildUrl")), text(root.path("failureSummary")),
-                    imageRepository, imageTag, imageDigest);
-        } catch (com.fasterxml.jackson.core.JsonProcessingException exception) {
+                    imageRepository, imageTag, imageDigest, deploymentStatus, releaseName,
+                    revision == null ? null : Math.toIntExact(revision));
+        } catch (JacksonException exception) {
             throw new IllegalArgumentException("Jenkins 回调请求体不是合法 JSON");
         }
     }
@@ -78,6 +93,7 @@ public class JenkinsCallbackVerifier {
     }
 
     private static String text(JsonNode node) {
-        return node.isTextual() && !node.textValue().isBlank() ? node.textValue() : null;
+        String value = node.isString() ? node.stringValue() : null;
+        return value != null && !value.isBlank() ? value : null;
     }
 }

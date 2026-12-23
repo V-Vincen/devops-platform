@@ -1,7 +1,6 @@
 package com.vincent.devops.integration.jenkins;
 
 import org.springframework.beans.factory.ObjectProvider;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
 import java.net.URI;
@@ -22,14 +21,12 @@ public class JenkinsBuildDispatcher {
 
     public JenkinsBuildDispatcher(
             ObjectProvider<JenkinsGateway> jenkinsGatewayProvider,
-            @Value("${devops.integration.jenkins.enabled:false}") boolean enabled,
-            @Value("${devops.integration.jenkins.job-name:}") String jobName,
-            @Value("${devops.integration.jenkins.callback-url:}") String callbackUrl
+            JenkinsIntegrationProperties properties
     ) {
         this.jenkinsGatewayProvider = jenkinsGatewayProvider;
-        this.enabled = enabled;
-        this.jobName = jobName;
-        this.callbackUrl = callbackUrl;
+        this.enabled = properties.enabled();
+        this.jobName = properties.jobName();
+        this.callbackUrl = properties.callbackUrl();
     }
 
     public boolean isEnabled() {

@@ -24,6 +24,10 @@ devops-platform/
 
 ## 本地开发启动
 
+以下命令以 `devops-platform` 为项目根目录。后端配置集中在 `backend/.env.backend`，基础设施配置集中在 `infra/.env.infra`；两者均为本机受保护文件，不提交 Git，建议权限为 `600`。文件不会自动注入已运行进程，修改后需重新加载并重启对应服务。
+
+Nexus 初始化、备份和恢复脚本，以及 K3s 拉取凭据脚本，均读取 `infra/.env.infra`。后端 `DB_PASSWORD` 应与目标 PostgreSQL 用户的实际密码一致；`DEVOPS_JENKINS_ENABLED` 控制平台是否派发 Jenkins 构建，不是 Jenkins 服务开关。
+
 ### 1. 准备环境
 
 - JDK 25
@@ -35,9 +39,7 @@ devops-platform/
 ### 2. 启动本地基础依赖
 
 ```bash
-cd infra/local
-cp .env.example .env
-docker compose up -d postgres redis
+docker compose --env-file infra/.env.infra -f infra/local/docker-compose.yml up -d postgres redis
 ```
 
 Nacos 需要先准备对应版本的 PostgreSQL Schema，并在确认镜像版本后启动。详细说明见 `infra/k8s/nacos/README.md`。
@@ -45,15 +47,20 @@ Nacos 需要先准备对应版本的 PostgreSQL Schema，并在确认镜像版�
 ### 3. 启动后端
 
 ```bash
-cd backend
-DEVOPS_BOOTSTRAP_ADMIN_PASSWORD='replace-with-local-password' mvn spring-boot:run
+(
+  set -a
+  . ./backend/.env.backend
+  set +a
+  cd backend
+  mvn spring-boot:run
+)
 ```
 
 默认地址：`http://localhost:8080`
 
 首次启动时，如果数据库中不存在管理员用户，后端会使用
 `DEVOPS_BOOTSTRAP_ADMIN_USERNAME`（默认 `admin`）和
-`DEVOPS_BOOTSTRAP_ADMIN_PASSWORD` 创建管理员。密码只在启动参数中读取并以 BCrypt 摘要保存，后续启动不重复覆盖。
+`DEVOPS_BOOTSTRAP_ADMIN_PASSWORD` 创建管理员。密码从启动环境读取并以 BCrypt 摘要保存，后续启动不重复覆盖。首次初始化前请自行在 `backend/.env.backend` 中填写密码；文件须使用可安全加载的 shell 赋值格式。
 如需同时初始化开发人员账号，可以额外提供
 `DEVOPS_BOOTSTRAP_DEVELOPER_USERNAME` 和 `DEVOPS_BOOTSTRAP_DEVELOPER_PASSWORD`。
 

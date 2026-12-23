@@ -16,7 +16,7 @@ from pathlib import Path
 
 
 PROJECT_ROOT = Path(__file__).resolve().parents[3]
-NEXUS_ENV_PATH = PROJECT_ROOT / "infra" / "nexus" / ".env"
+NEXUS_ENV_PATH = PROJECT_ROOT / "infra" / ".env.infra"
 DEFAULT_CONTEXT = "k3d-devops-test"
 DEFAULT_REGISTRY = "host.docker.internal:18084"
 SECRET_NAME = "nexus-docker-group"

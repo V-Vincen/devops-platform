@@ -23,6 +23,7 @@ public class GitHubWebhookController {
         this.webhookSecret = webhookSecret;
     }
 
+    //noinspection HttpHeaderInspection
     @PostMapping("/webhook")
     public ApiResponse<GitHubWebhookProcessResult> webhook(
             @RequestHeader(value = "X-GitHub-Event", required = false) String eventName,

@@ -6,7 +6,6 @@ import com.vincent.devops.releaseexecution.dto.UpdatePipelineRunStatusRequest;
 import com.vincent.devops.releaseexecution.dto.ImageArtifactResponse;
 import com.vincent.devops.releaseexecution.service.ReleaseExecutionService;
 import jakarta.validation.constraints.NotBlank;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
@@ -23,13 +22,15 @@ public class JenkinsCallbackController {
 
     public JenkinsCallbackController(JenkinsCallbackVerifier verifier,
                                      ReleaseExecutionService releaseExecutionService,
-                                     @Value("${devops.integration.jenkins.callback-secret:}") String callbackSecret) {
+                                     JenkinsIntegrationProperties properties) {
         this.verifier = verifier;
         this.releaseExecutionService = releaseExecutionService;
-        this.callbackSecret = callbackSecret;
+        this.callbackSecret = properties.callbackSecret();
     }
 
+    //noinspection HttpHeaderInspection
     @PostMapping("/callback")
+    @org.springframework.transaction.annotation.Transactional
     public ApiResponse<Void> callback(
             @RequestHeader(value = "X-DevOps-Signature", required = false) String signature,
             @RequestBody @NotBlank String payload
@@ -43,6 +44,19 @@ public class JenkinsCallbackController {
                     event.pipelineRunId(), new CreateImageArtifactRequest(event.imageRepository(), event.imageTag(), event.imageDigest()));
             releaseExecutionService.updateImageArtifactStatus(event.projectId(), event.serviceId(), Long.valueOf(artifact.id()),
                     new com.vincent.devops.releaseexecution.dto.UpdateImageArtifactStatusRequest("PUBLISHED"));
+            if (event.deploymentStatus() != null) {
+                // 仅签名执行器可登记结果；部署环境始终从构建记录继承，重复回调复用已有记录。
+                var deployment = releaseExecutionService.createDeployment(event.projectId(), event.serviceId(), event.pipelineRunId(),
+                        new com.vincent.devops.releaseexecution.dto.CreateDeploymentRequest(artifact.id(), "DEPLOY", null, event.helmReleaseName()));
+                Long deploymentId = Long.valueOf(deployment.id());
+                if ("SUCCESS".equals(event.deploymentStatus()) && "PENDING".equals(deployment.status())) {
+                    releaseExecutionService.updateDeploymentStatus(event.projectId(), event.serviceId(), deploymentId,
+                            new com.vincent.devops.releaseexecution.dto.UpdateDeploymentStatusRequest("RUNNING", null, null));
+                }
+                releaseExecutionService.updateDeploymentStatus(event.projectId(), event.serviceId(), deploymentId,
+                        new com.vincent.devops.releaseexecution.dto.UpdateDeploymentStatusRequest(event.deploymentStatus(),
+                                event.helmRevision(), "FAILED".equals(event.deploymentStatus()) ? event.failureSummary() : null));
+            }
         }
         return ApiResponse.ok(null);
     }

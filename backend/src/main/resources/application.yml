@@ -80,8 +80,6 @@ management:
       show-details: when_authorized
 
 devops:
-  redis:
-    enabled: ${DEVOPS_REDIS_ENABLED:false}
   integration:
     github:
       webhook-secret: ${DEVOPS_GITHUB_WEBHOOK_SECRET:}

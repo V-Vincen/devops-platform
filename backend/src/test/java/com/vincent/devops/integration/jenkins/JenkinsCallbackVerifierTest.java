@@ -1,7 +1,7 @@
 package com.vincent.devops.integration.jenkins;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
+import tools.jackson.databind.json.JsonMapper;
 
 import javax.crypto.Mac;
 import javax.crypto.spec.SecretKeySpec;
@@ -13,13 +13,20 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 
 class JenkinsCallbackVerifierTest {
     @Test
+    void shouldRejectDeploymentWithoutPublishedImage() throws Exception {
+        String payload = "{\"projectId\":1,\"serviceId\":2,\"pipelineRunId\":3,\"status\":\"SUCCESS\","
+                + "\"deploymentStatus\":\"SUCCESS\",\"helmReleaseName\":\"demo\",\"helmRevision\":1}";
+        assertThrows(IllegalArgumentException.class, () -> new JenkinsCallbackVerifier(new JsonMapper()).verifyAndParse(
+                sign(payload, "callback-secret"), payload, "callback-secret"));
+    }
+    @Test
     void shouldVerifyCallbackAndMapBuildFields() throws Exception {
         String payload = """
                 {"projectId":1,"serviceId":2,"pipelineRunId":3,"status":"SUCCESS",
                  "jobName":"devops-platform","buildNumber":8,"buildUrl":"http://jenkins/8",
                  "imageRepository":"nexus.local/demo","imageTag":"abc123","imageDigest":"sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}
                 """;
-        JenkinsCallbackEvent event = new JenkinsCallbackVerifier(new ObjectMapper()).verifyAndParse(
+        JenkinsCallbackEvent event = new JenkinsCallbackVerifier(new JsonMapper()).verifyAndParse(
                 sign(payload, "callback-secret"), payload, "callback-secret");
 
         assertEquals(3L, event.pipelineRunId());
@@ -31,14 +38,14 @@ class JenkinsCallbackVerifierTest {
     @Test
     void shouldRejectUnknownCallbackStatus() throws Exception {
         String payload = "{\"projectId\":1,\"serviceId\":2,\"pipelineRunId\":3,\"status\":\"DONE\"}";
-        assertThrows(IllegalArgumentException.class, () -> new JenkinsCallbackVerifier(new ObjectMapper()).verifyAndParse(
+        assertThrows(IllegalArgumentException.class, () -> new JenkinsCallbackVerifier(new JsonMapper()).verifyAndParse(
                 sign(payload, "callback-secret"), payload, "callback-secret"));
     }
 
     @Test
     void shouldRejectPartialImageArtifactInCallback() throws Exception {
         String payload = "{\"projectId\":1,\"serviceId\":2,\"pipelineRunId\":3,\"status\":\"SUCCESS\",\"imageTag\":\"abc\"}";
-        assertThrows(IllegalArgumentException.class, () -> new JenkinsCallbackVerifier(new ObjectMapper()).verifyAndParse(
+        assertThrows(IllegalArgumentException.class, () -> new JenkinsCallbackVerifier(new JsonMapper()).verifyAndParse(
                 sign(payload, "callback-secret"), payload, "callback-secret"));
     }
 
@@ -46,7 +53,7 @@ class JenkinsCallbackVerifierTest {
     void shouldRejectMalformedImageDigestInCallback() throws Exception {
         String payload = "{\"projectId\":1,\"serviceId\":2,\"pipelineRunId\":3,\"status\":\"SUCCESS\","
                 + "\"imageRepository\":\"nexus.local/demo\",\"imageTag\":\"abc\",\"imageDigest\":\"sha256:bad\"}";
-        assertThrows(IllegalArgumentException.class, () -> new JenkinsCallbackVerifier(new ObjectMapper()).verifyAndParse(
+        assertThrows(IllegalArgumentException.class, () -> new JenkinsCallbackVerifier(new JsonMapper()).verifyAndParse(
                 sign(payload, "callback-secret"), payload, "callback-secret"));
     }
 

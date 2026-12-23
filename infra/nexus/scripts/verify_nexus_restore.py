@@ -30,8 +30,7 @@ from psycopg import sql
 
 PROJECT_ROOT = Path(__file__).resolve().parents[3]
 NEXUS_DIR = PROJECT_ROOT / "infra" / "nexus"
-LOCAL_ENV_PATH = PROJECT_ROOT / "infra" / "local" / ".env"
-NEXUS_ENV_PATH = NEXUS_DIR / ".env"
+INFRA_ENV_PATH = PROJECT_ROOT / "infra" / ".env.infra"
 DEFAULT_BACKUP_ROOT = Path.home() / ".codex" / "backups"
 POSTGRES_CONTAINER = "devops-postgres"
 IDENTIFIER_PATTERN = re.compile(r"^[A-Za-z_][A-Za-z0-9_]{0,62}$")
@@ -279,9 +278,11 @@ def verify_restore(arguments: argparse.Namespace) -> int:
     if source_volume != "devops-nexus-data":
         raise RuntimeError("备份清单的数据卷不是本项目 Nexus 数据卷")
 
-    local_env = load_env(LOCAL_ENV_PATH)
-    nexus_env = load_env(NEXUS_ENV_PATH)
-    current_config_hash = sha256(NEXUS_ENV_PATH)
+    infra_env = load_env(INFRA_ENV_PATH)
+    # 统一配置同时提供 PostgreSQL 与 Nexus 参数；保留局部变量名以复用恢复函数。
+    local_env = infra_env
+    nexus_env = infra_env
+    current_config_hash = sha256(INFRA_ENV_PATH)
     backup_config_hash = sha256(files["protected_config"])
     if current_config_hash != backup_config_hash and not arguments.allow_config_drift:
         raise RuntimeError("当前受保护配置与备份配置不一致；请先确认配置差异或使用 --allow-config-drift")

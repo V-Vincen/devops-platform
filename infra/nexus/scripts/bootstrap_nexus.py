@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """初始化 Nexus 仓库、认证 Realm 与后续自动化账号。
 
-首次执行会从容器中读取一次性 admin.password，并立即替换为 infra/nexus/.env
+首次执行会从容器中读取一次性 admin.password，并立即替换为 infra/.env.infra
 中的 NEXUS_ADMIN_PASSWORD。后续重复执行使用该受保护配置中的密码，只补齐缺失对象，
 不会重置既有账号密码或覆盖不一致的仓库配置。
 """
@@ -19,7 +19,8 @@ from urllib.request import Request, urlopen
 
 
 NEXUS_DIR = Path(__file__).resolve().parents[1]
-NEXUS_ENV_PATH = NEXUS_DIR / ".env"
+PROJECT_ROOT = NEXUS_DIR.parents[1]
+NEXUS_ENV_PATH = PROJECT_ROOT / "infra" / ".env.infra"
 NEXUS_API_BASE = "http://127.0.0.1:18081/service/rest/v1"
 
 

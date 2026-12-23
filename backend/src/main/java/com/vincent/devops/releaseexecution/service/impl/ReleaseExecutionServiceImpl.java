@@ -1,7 +1,5 @@
 package com.vincent.devops.releaseexecution.service.impl;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.vincent.devops.common.ResourceNotFoundException;
 import com.vincent.devops.environment.domain.EnvironmentEntity;
 import com.vincent.devops.environment.service.EnvironmentService;
@@ -31,6 +29,9 @@ import org.springframework.dao.DuplicateKeyException;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
 
 import java.time.LocalDateTime;
 import java.util.List;
@@ -46,7 +47,7 @@ import java.util.Set;
 @Service
 public class ReleaseExecutionServiceImpl implements ReleaseExecutionService {
     private static final String ACTIVE = "ACTIVE";
-    private static final ObjectMapper OBJECT_MAPPER = new ObjectMapper();
+    private static final JsonMapper JSON_MAPPER = new JsonMapper();
     private static final Set<String> PIPELINE_STATUSES = Set.of("PENDING", "RUNNING", "SUCCESS", "FAILED", "CANCELED");
     private static final Set<String> IMAGE_STATUSES = Set.of("PENDING", "PUBLISHED", "FAILED");
     private static final Set<String> DEPLOYMENT_STATUSES = Set.of("PENDING", "RUNNING", "SUCCESS", "FAILED", "CANCELED");
@@ -391,15 +392,15 @@ public class ReleaseExecutionServiceImpl implements ReleaseExecutionService {
 
     private static String validateParameterSnapshot(String value) {
         try {
-            JsonNode root = OBJECT_MAPPER.readTree(value);
+            JsonNode root = JSON_MAPPER.readTree(value);
             if (root == null || !root.isObject()) {
                 throw new IllegalArgumentException("执行参数快照必须是 JSON 对象");
             }
             if (containsSensitiveField(root)) {
                 throw new IllegalArgumentException("执行参数快照不能包含 Token、密码或凭据字段");
             }
-            return OBJECT_MAPPER.writeValueAsString(root);
-        } catch (com.fasterxml.jackson.core.JsonProcessingException exception) {
+            return JSON_MAPPER.writeValueAsString(root);
+        } catch (JacksonException exception) {
             throw new IllegalArgumentException("执行参数快照必须是合法 JSON 对象");
         }
     }

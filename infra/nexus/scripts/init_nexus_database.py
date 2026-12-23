@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """为本项目的 Nexus 实例创建独立 PostgreSQL 数据库。
 
-脚本只读取 infra/local/.env 和 infra/nexus/.env 中的连接信息；不会输出密码。
+脚本只读取 infra/.env.infra 中的连接信息；不会输出密码。
 重复执行只校验既有对象，不会重置密码、删除数据库或覆盖其他项目的数据。
 """
 
@@ -16,8 +16,7 @@ from psycopg import sql
 
 
 PROJECT_ROOT = Path(__file__).resolve().parents[3]
-LOCAL_ENV_PATH = PROJECT_ROOT / "infra" / "local" / ".env"
-NEXUS_ENV_PATH = PROJECT_ROOT / "infra" / "nexus" / ".env"
+INFRA_ENV_PATH = PROJECT_ROOT / "infra" / ".env.infra"
 IDENTIFIER_PATTERN = re.compile(r"^[A-Za-z_][A-Za-z0-9_]{0,62}$")
 
 
@@ -61,18 +60,17 @@ def query_one(cursor: psycopg.Cursor, statement: str, params: tuple[object, ...]
 
 
 def main() -> int:
-    local_env = load_env(LOCAL_ENV_PATH)
-    nexus_env = load_env(NEXUS_ENV_PATH)
+    infra_env = load_env(INFRA_ENV_PATH)
 
-    admin_database = required(local_env, "POSTGRES_DB")
-    admin_user = required(local_env, "POSTGRES_USER")
-    admin_password = required(local_env, "POSTGRES_PASSWORD")
-    host = required(nexus_env, "NEXUS_DB_BOOTSTRAP_HOST")
-    port = required(nexus_env, "NEXUS_DB_BOOTSTRAP_PORT")
-    database = identifier(required(nexus_env, "NEXUS_DB_NAME"), "NEXUS_DB_NAME")
-    database_user = identifier(required(nexus_env, "NEXUS_DB_USER"), "NEXUS_DB_USER")
-    database_password = required(nexus_env, "NEXUS_DB_PASSWORD")
-    schema = identifier(required(nexus_env, "NEXUS_DB_SCHEMA"), "NEXUS_DB_SCHEMA")
+    admin_database = required(infra_env, "POSTGRES_DB")
+    admin_user = required(infra_env, "POSTGRES_USER")
+    admin_password = required(infra_env, "POSTGRES_PASSWORD")
+    host = required(infra_env, "NEXUS_DB_BOOTSTRAP_HOST")
+    port = required(infra_env, "NEXUS_DB_BOOTSTRAP_PORT")
+    database = identifier(required(infra_env, "NEXUS_DB_NAME"), "NEXUS_DB_NAME")
+    database_user = identifier(required(infra_env, "NEXUS_DB_USER"), "NEXUS_DB_USER")
+    database_password = required(infra_env, "NEXUS_DB_PASSWORD")
+    schema = identifier(required(infra_env, "NEXUS_DB_SCHEMA"), "NEXUS_DB_SCHEMA")
 
     if not port.isdecimal() or not 1 <= int(port) <= 65535:
         raise RuntimeError("NEXUS_DB_BOOTSTRAP_PORT 必须是 1 至 65535 的端口号")

@@ -1,7 +1,5 @@
 package com.vincent.devops.releaseconfig.service.impl;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.vincent.devops.common.ResourceNotFoundException;
 import com.vincent.devops.releaseconfig.dto.EnvironmentPolicyResponse;
 import com.vincent.devops.releaseconfig.dto.ReleaseConfigurationResponse;
@@ -13,6 +11,9 @@ import com.vincent.devops.project.service.ProjectService;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
 
 import java.util.HashSet;
 import java.util.List;
@@ -21,7 +22,7 @@ import java.util.Set;
 /** 服务发布配置实现，仓库、构建定义和策略在一个事务中更新，避免部分配置生效。 */
 @Service
 public class ReleaseConfigurationServiceImpl implements ReleaseConfigurationService {
-    private static final ObjectMapper OBJECT_MAPPER = new ObjectMapper();
+    private static final JsonMapper JSON_MAPPER = new JsonMapper();
     private final ReleaseConfigurationMapper mapper;
     private final ProjectService projectService;
 
@@ -98,11 +99,11 @@ public class ReleaseConfigurationServiceImpl implements ReleaseConfigurationServ
     /** 路径规则保存为 JSON 数组，先在服务层校验，避免数据库异常直接暴露给接口调用方。 */
     private static void validateChangePathRules(String value) {
         try {
-            JsonNode root = OBJECT_MAPPER.readTree(value);
-            if (root == null || !root.isArray() || root.isEmpty() || !root.valueStream().allMatch(JsonNode::isTextual)) {
+            JsonNode root = JSON_MAPPER.readTree(value);
+            if (root == null || !root.isArray() || root.isEmpty() || !root.valueStream().allMatch(JsonNode::isString)) {
                 throw new IllegalArgumentException("变更路径规则必须是至少包含一个文本路径的 JSON 数组");
             }
-        } catch (com.fasterxml.jackson.core.JsonProcessingException exception) {
+        } catch (JacksonException exception) {
             throw new IllegalArgumentException("变更路径规则必须是 JSON 数组");
         }
     }

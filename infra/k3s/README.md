@@ -123,6 +123,12 @@ command -v kubectl && kubectl version --client
 
 当前 `values.yaml` 中的镜像拉取凭据默认名为 `nexus-pull`，与上面的测试凭据 `nexus-docker-group` 不同；部署前须按目标 Namespace 中实际存在的凭据调整。数据库、Redis、Nacos 地址与所引用的 Secret 也需要事先准备并核对。以上为文件用途说明，不代表平台 Chart 已经部署或依赖已经就绪。
 
+### 6.4 Nexus 镜像拉取凭据
+
+`k3s-puller` 是 Nexus 中的只读用户，角色和权限见 [Nexus 账号配置](../nexus/README.md#41-nexus-账号和角色配置)。[create_nexus_pull_secrets.py](scripts/create_nexus_pull_secrets.py) 从 `infra/.env.infra` 读取 `K3S_PULLER_PASSWORD`，默认在上下文 `k3d-devops-test` 的 `dev`、`test` 命名空间创建或更新 `nexus-docker-group`；默认仓库地址为 `host.docker.internal:18084`。脚本会修改集群，同名 Secret 会被更新，执行前须确认目标集群、命名空间、仓库地址和配置密码，按项目规则获得授权。
+
+脚本通过标准输入向 `kubectl` 传递凭据，不应把密码写进命令参数或工作负载清单。工作负载的 `imagePullSecrets` 必须引用其所在命名空间内的凭据名称，镜像仓库地址须与该凭据的仓库地址对应。本机示例测试服务的 Jenkins 推送地址为 `host.docker.internal:18082`，Helm 部署镜像地址为 `host.docker.internal:18084`；后者与 `nexus-docker-group` 凭据及脚本默认地址一致。
+
 ## 7. 验收记录模板
 
 | 验收项 | 结果 | 证据 |

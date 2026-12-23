@@ -1,7 +1,7 @@
 package com.vincent.devops.integration.github;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
+import tools.jackson.databind.json.JsonMapper;
 
 import javax.crypto.Mac;
 import javax.crypto.spec.SecretKeySpec;
@@ -12,7 +12,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 class GitHubWebhookVerifierTest {
-    private final GitHubWebhookVerifier verifier = new GitHubWebhookVerifier(new ObjectMapper());
+    private final GitHubWebhookVerifier verifier = new GitHubWebhookVerifier(new JsonMapper());
     private final String payload = """
             {"ref":"refs/heads/main","after":"abc123","repository":{"full_name":"acme/demo"},
              "commits":[{"added":["README.md"],"modified":["src/App.java","src/App.java"],"removed":["old.txt"]}]}

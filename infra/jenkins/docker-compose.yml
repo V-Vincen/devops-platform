@@ -32,7 +32,7 @@ services:
     environment:
       JENKINS_URL: http://jenkins:8080
       JENKINS_AGENT_NAME: ${JENKINS_AGENT_NAME:-devops-build}
-      # 实际值仅保存在被 Git 忽略且权限为 600 的 infra/jenkins/.env 中。
+      # 实际值仅保存在被 Git 忽略且权限为 600 的 infra/.env.infra 中。
       JENKINS_AGENT_SECRET: ${JENKINS_AGENT_SECRET:-}
     volumes:
       # Docker Socket 只提供给构建 Agent；Jenkins 控制器不得挂载该 Socket。

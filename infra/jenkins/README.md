@@ -1,8 +1,8 @@
 # 第五阶段：Jenkins 接入操作说明
 
 > 文档版本：S2.0
-> 更新日期：2026-10-28
-> 当前状态：Jenkins 控制器、管理员、插件、构建 Agent、三个凭据和首个 GitHub Pipeline Job 已准备；待完成实际流水线验证。
+> 更新日期：2026-11-11
+> 当前状态：2026-11-11，构建 #14 和部署 #17 已完成真实验证；#17 对应平台构建、镜像和部署记录一致，健康接口通过。部署默认仍关闭，受控启用参数及遗留限制见 [最新验证记录](../../docs/LOCAL_PIPELINE_VERIFICATION_20261111.md)。下文早期验收条目保留原验证日期。
 
 ## 1. 本期目标与边界
 
@@ -65,21 +65,22 @@ docker volume inspect devops-jenkins-home
 
 | Jenkins Credentials 标识 | 类型 | 用途 | 状态 |
 |---|---|---|---|
-| `nexus-maven-publish` | 用户名密码 | 发布 Maven Release、Snapshot 制品 | 已创建，待流水线验证 |
-| `nexus-docker-push` | 用户名密码 | 向 Nexus `docker-hosted` 推送镜像 | 已创建，待流水线验证 |
-| `k3s-kubeconfig` | Secret file | 部署 `dev`、`test` Namespace | 已于 2026-10-24 轮换为 7 天令牌，至 2026-10-31 01:39:09（北京时间）到期 |
+| `github-devops-demo-service-read` | SSH 私钥 | 只读检出私有测试服务仓库 | #14、#17 检出通过 |
+| `nexus-maven-publish` | 用户名密码 | 下载依赖、发布 Maven Release、Snapshot 制品 | #14、#17 测试和实际制品发布通过；不表示两种版本类型均已验收 |
+| `nexus-docker-push` | 用户名密码 | 向 Nexus `docker-hosted` 推送镜像 | #14、#17 登录和推送通过 |
+| `k3s-kubeconfig` | Secret file | 部署 `dev`、`test` 及本次测试的 `test-1004151001-v2` Namespace | 已于 2026-11-11 轮换为 7 天令牌，至 2026-11-18 03:20:19（北京时间）到期 |
 | `github-webhook-secret` | Secret text | 校验 GitHub Webhook | 待创建；仅 GitHub 直接触发 Jenkins 时需要 |
-| `devops-jenkins-callback-secret` | Secret text | 向平台回写构建状态和镜像制品 | 待创建；值必须与平台的 `DEVOPS_JENKINS_CALLBACK_SECRET` 相同 |
+| `devops-jenkins-callback-secret` | Secret text | 向平台回写构建、镜像和部署结果 | #17 验签和记录通过；值与平台的 `DEVOPS_JENKINS_CALLBACK_SECRET` 相同 |
 
 `Jenkinsfile.example` 与 `settings.xml.example` 是模板，真实地址、镜像仓库路径和凭据 ID 必须在安装后按实际集群信息替换并验证。
 
-K3s 专用配置保存在 `~/.kube/jenkins-devops-test-kubeconfig`，权限为 `600`；已验证 Jenkins 控制器容器到集群的 TLS 证书，以及该身份在 `dev`、`test` 修改 Deployment 和不能直接读取 Secret、列出节点的权限。2026-10-24 已轮换为 7 天令牌，并替换 Jenkins 中同名凭据；新令牌于 2026-10-31 01:39:09（北京时间）到期。具备修改工作负载权限仍可能间接接触其可挂载的数据，应保护凭据及流水线。
+K3s 专用配置保存在 `~/.kube/jenkins-devops-test-kubeconfig`，权限为 `600`；2026-11-11 已轮换并更新 Jenkins 同名凭据，当前令牌于 2026-11-18 03:20:19（北京时间）到期。本次实测允许在目标 `test-1004151001-v2` 修改 Deployment、拒绝读取 Secret；完整证据见最新验证记录。具备修改工作负载权限仍可能间接接触挂载数据，应保护凭据及流水线。
 
 ### 6.1 构建 Agent 与镜像仓库前提
 
-`Jenkinsfile.example` 已改为真实本机测试地址，并要求使用标签为 `devops-build` 的专用 Agent。该 Agent 必须具备 JDK 25、Maven 3.9、Docker CLI、Helm、kubectl、`curl` 和支持 `-hmac-env` 的 OpenSSL，以及受控的 Docker 构建能力；其中 `curl` 和 OpenSSL 用于不在命令行参数中暴露共享密钥的 HMAC 回调。控制器不得执行构建，也不得挂载 Docker Socket。
+`Jenkinsfile.example` 已改为真实本机测试地址，并要求使用标签为 `devops-build` 的专用 Agent。该 Agent 必须具备 JDK 25、Maven 3.9、Docker CLI、Helm、kubectl、`curl` 和支持 `openssl dgst -sha256 -hmac` 的 OpenSSL，以及受控的 Docker 构建能力。回调关闭命令回显，但共享密钥仍作为 OpenSSL 进程参数传入；应限制 Agent 访问权限。控制器不得执行构建，也不得挂载 Docker Socket。
 
-本机 Nexus Docker Hosted 当前只提供 HTTP `host.docker.internal:18082`。Docker Desktop 仅将回环地址列为不安全镜像仓库，尚未信任该主机名。应优先为 Nexus 配置 TLS；若仅限本机测试而决定使用 HTTP，需要管理员确认后再调整 Docker Desktop 的不安全镜像仓库设置并重新验证推送。该安全设置本轮未修改。
+本机 Nexus Docker Hosted 提供 HTTP `host.docker.internal:18082`。2026-11-11 经确认并备份后，Docker Desktop 已增加该地址的 HTTP 例外；代理改为手动模式，沿用本机代理并绕过 `host.docker.internal` 及原内网地址，登录和推送通过。K3s 从 Docker Group `host.docker.internal:18084` 拉取，凭据必须匹配该拉取地址。以上仅为本机测试设置，生产应配置 TLS；故障依据及恢复限制见 [第 4～6 步验证记录](../../docs/LOCAL_PIPELINE_VERIFICATION_20261111.md)。
 
 ### 6.2 专用构建 Agent 配置
 
@@ -87,11 +88,11 @@ K3s 专用配置保存在 `~/.kube/jenkins-devops-test-kubeconfig`，权限为 `
 
 Agent 仅在显式使用 `--profile agent` 时创建，默认不会启动。Docker Socket 仅挂载到 Agent，控制器继续不挂载；因此 Agent 具有 Docker 守护进程的高权限，只能运行受信任项目的构建任务。
 
-启动前提：管理员在 Jenkins 中注册名为 `devops-build` 的入站 Agent，并将其 JNLP 密钥仅写入 Git 忽略、权限为 `600` 的 `infra/jenkins/.env`。之后可执行：
+启动前提：管理员在 Jenkins 中注册名为 `devops-build` 的入站 Agent，并将其 JNLP 密钥写入 Git 忽略、权限为 `600` 的 `infra/.env.infra`。在项目根目录执行：
 
 ```bash
-docker compose --profile agent build agent
-docker compose --profile agent up -d agent
+docker compose --env-file infra/.env.infra -f infra/jenkins/docker-compose.yml --profile agent build agent
+docker compose --env-file infra/.env.infra -f infra/jenkins/docker-compose.yml --profile agent up -d agent
 ```
 
 2026-10-06 已完成 Compose 与入口脚本语法校验。构建过程曾两次因 Docker Hub 镜像元数据请求超时失败；网络恢复后的重试已成功生成 `devops-jenkins-agent:local`。当前本机实际构建为原生 `arm64` 镜像。2026-10-24，Jenkins 节点注册和 JNLP 连接均已完成；Agent 已启动并保持在线。Agent 仅挂载 Docker Socket，控制器未挂载。
@@ -126,7 +127,7 @@ K3s 从 Nexus 拉取镜像并等待工作负载健康
 
 ## 8. 配置与操作步骤
 
-同一主体的页面字段、操作和验证放在同一小节。每节通过其成功标志后，再进入下一节。
+同一主体的页面字段、操作和验证放在同一小节。每节通过其成功标志后，再进入下一节。本节编号是 Jenkins 安装配置顺序；用户原六步流程中的“第 4 步构建、第 5 步前置检查、第 6 步部署”见 [专项记录](../../docs/LOCAL_PIPELINE_VERIFICATION_20261111.md)，两套编号不可混用。
 
 ### 第 1 步：启动 Jenkins 控制器与基础服务
 
@@ -177,7 +178,9 @@ kubectl --kubeconfig ~/.kube/jenkins-devops-test-kubeconfig --server https://127
 | `k3s-kubeconfig` | Secret file | Scope 为 `Global`；File 为 `~/.kube/jenkins-devops-test-kubeconfig`；ID 为 `k3s-kubeconfig`；Description 为“部署到 K3s 测试集群” | Helm 和 kubectl 部署。 |
 | `devops-jenkins-callback-secret` | Secret text | Scope 为 `Global`；Secret 为随机生成且不低于 32 字符的共享密钥；ID 为 `devops-jenkins-callback-secret`；Description 为“签名回写 DevOps 平台构建状态” | 流水线用 HMAC 签名回调平台；不得用 `github-webhook-secret` 代替。 |
 
-轮换 kubeconfig 时，打开 `k3s-kubeconfig → Update credential`，勾选 `Replace`，选择新文件，保持 ID 不变后点击 `Save`。当前令牌于 2026-10-31 01:39:09（北京时间）到期。
+`jenkins-publisher` 是 Nexus 用户，不是 Jenkins 登录用户；其 Nexus 角色、权限及密码来源见 [Nexus 账号配置](../nexus/README.md#41-nexus-账号和角色配置)。轮换 Nexus 密码后，需同步更新上述两个 Jenkins 凭据并验证发布。
+
+轮换 kubeconfig 时，打开 `k3s-kubeconfig → Update credential`，勾选 `Replace`，选择新文件，保持 ID 不变后点击 `Save`。当前令牌于 2026-11-18 03:20:19（北京时间）到期；2026-10-24 版本已失效，不能用作回滚凭据。
 
 成功标志：四个凭据 ID 存在；K3s 权限校验为 `yes`、`no`。`devops-jenkins-callback-secret` 仅保存在 Jenkins Credentials 和平台受保护环境变量中，不写入 Git、Jenkinsfile 或构建日志。
 
@@ -197,10 +200,10 @@ kubectl --kubeconfig ~/.kube/jenkins-devops-test-kubeconfig --server https://127
 | Availability | `Keep this agent online as much as possible` | 保持在线。 |
 | Node Properties | 全部不勾选 | 不额外注入页面级配置。 |
 
-保存后，将节点连接页的 JNLP 密钥仅写入 Git 忽略、权限为 `600` 的 `infra/jenkins/.env` 中的 `JENKINS_AGENT_SECRET`。然后启动 Agent：
+保存后，将节点连接页的 JNLP 密钥写入 Git 忽略、权限为 `600` 的 `infra/.env.infra` 中的 `JENKINS_AGENT_SECRET`。在项目根目录启动 Agent：
 
 ```bash
-docker compose --env-file infra/jenkins/.env -f infra/jenkins/docker-compose.yml --profile agent up -d agent
+docker compose --env-file infra/.env.infra -f infra/jenkins/docker-compose.yml --profile agent up -d agent
 ```
 
 成功标志：`devops-jenkins-agent` 为 `running`、日志包含 `Connected`，节点页显示 `devops-build` 在线；JDK、Maven、Docker CLI、kubectl 和 Helm 均可执行。JNLP 密钥不能写入文档、聊天记录或 Git。
@@ -225,7 +228,7 @@ docker compose --env-file infra/jenkins/.env -f infra/jenkins/docker-compose.yml
 
 ### 第 5 步：配置平台自动派发与 Jenkins 回调
 
-平台在提交构建记录后才向 Jenkins 派发任务，避免外部构建已经启动但平台事务回滚。以下变量配置在平台后端的受保护环境中；变量为空或 `DEVOPS_JENKINS_ENABLED=false` 时，不会调用 Jenkins，构建记录保持 `PENDING`，可由人工或后续执行器处理。
+平台在提交构建记录后才向 Jenkins 派发任务，避免外部构建已经启动但平台事务回滚。以下变量配置在 `backend/.env.backend`，按项目根目录 README 的方式加载后启动后端；修改文件不会改变已运行进程。`DEVOPS_JENKINS_ENABLED=false` 时不会派发 Jenkins 构建，构建记录保持 `PENDING`；启用前还需填写并验证连接与凭据。此开关不控制 Jenkins 服务本身。
 
 | 平台环境变量 | 当前应填写的值 | 作用 |
 |---|---|---|
@@ -243,15 +246,18 @@ docker compose --env-file infra/jenkins/.env -f infra/jenkins/docker-compose.yml
 |---|---|---|
 | `PROJECT_ID`、`SERVICE_ID`、`PIPELINE_RUN_ID` | 平台构建记录 | 将 Jenkins 状态准确关联回项目、服务和构建记录。 |
 | `REPOSITORY_URL`、`GIT_REF`、`COMMIT_SHA` | 服务仓库配置与 GitHub 事件 | 显式检出本次构建对应代码。 |
+| `GIT_CREDENTIALS_ID` | 服务配置的 `credentialReference`；本次为 `github-devops-demo-service-read` | SSH 检出凭据引用，只传 ID，不传私钥。 |
 | `BUILD_TYPE`、`BUILD_WORKDIR`、`DOCKERFILE_PATH`、`DOCKER_CONTEXT_PATH` | 服务构建定义 | 控制 Maven、Dockerfile 和构建上下文。 |
 | `IMAGE_REPOSITORY` | 服务构建定义 | 推送镜像的目标仓库；流水线产生的 tag 与 digest 会回写平台。 |
-| `ENVIRONMENT_CODE`、`K8S_NAMESPACE` | 服务环境策略 | 记录目标环境；仅在以后启用部署时作为部署目标。 |
+| `ENVIRONMENT_CODE`、`K8S_NAMESPACE` | 服务环境策略 | 记录目标环境，启用部署时作为实际目标；本次命名空间为 `test-1004151001-v2`。 |
+| `HELM_CHART_PATH`、`HELM_RELEASE_NAME` | 本次为 `infra/helm/devops-demo-service`、`devops-demo-service` | 单次受控部署所需 Chart 路径和 Release 名称。 |
+| `IMAGE_PULL_REPOSITORY` | 本次为 `host.docker.internal:18084/test/devops-demo-service` | 集群拉取地址；推送地址仍使用 `18082`，部署固定标签及摘要。 |
 | `CALLBACK_URL` | 平台自动注入 | 接收签名后的 `RUNNING`、`SUCCESS` 或 `FAILED` 状态；人工构建必须填平台回调地址才会回写。 |
-| `DEPLOY_ENABLED` | 保持 `false` | 当前必须保持关闭，避免没有服务级 Helm 定义时错误部署。 |
+| `DEPLOY_ENABLED` | 默认 `false` | 只有已核对 Chart、Release、命名空间、拉取地址及凭据后，才可为单次受控验证设为 `true`；本机实例参数见最新验证记录。 |
 
-当前流水线在 `SUCCESS` 回调中同时提交 `IMAGE_REPOSITORY`、镜像 tag 和 sha256 digest；平台只在三项完整且 digest 格式正确时创建并标记镜像制品为已发布。回调地址、签名密钥和 Jenkins 服务账号均不得填入 Job 参数或源码。
+当前流水线在 `SUCCESS` 回调中同时提交 `IMAGE_REPOSITORY`、镜像 tag 和 sha256 digest；平台只在三项完整且 digest 格式正确时创建并标记镜像制品为已发布。启用部署后还提交部署状态、Release 和版本信息；平台在同一事务内登记相关结果，重复回调复用记录。回调 URL 由平台注入 `CALLBACK_URL`；签名密钥和服务账号 Token 不得作为 Job 参数或写入源码。
 
-成功标志：平台构建记录先获得 Jenkins 队列地址；日志出现 `Notify Platform: Running`、`Notify Platform: Success`；平台记录最终为 `SUCCESS`，且镜像制品记录为 `PUBLISHED`。若 Jenkins 派发失败，平台记录会标记为 `FAILED` 并保留安全的失败摘要。
+成功标志：平台构建记录先获得 Jenkins 队列地址；`Notify Running` 阶段和流水线结束回调均成功；平台构建最终为 `SUCCESS`、镜像为 `PUBLISHED`，启用部署时另核对部署记录、Pod 状态和实际镜像摘要。若 Jenkins 派发失败，平台记录会标记为 `FAILED` 并保留安全的失败摘要。
 
 ### 第 6 步：手工验证流水线、回滚与 GitHub 回调
 
@@ -263,13 +269,13 @@ docker compose --env-file infra/jenkins/.env -f infra/jenkins/docker-compose.yml
 | Maven Test | `mvn clean verify` 通过 | 停止，不发布制品或镜像。 |
 | Publish Maven Artifact | Nexus 可查询制品和校验和 | 不构建镜像、不部署。 |
 | Build and Push Image | Nexus `docker-hosted` 有目标标签 | 不部署。 |
-| Deploy to K3s | 当前不自动执行 | 发布配置尚未保存每个服务的 Helm Chart 路径和 Release 名称，`DEPLOY_ENABLED` 必须保持 `false`。 |
+| Deploy to K3s | 单次受控验证已通过 | #17 执行 Helm 部署，平台记录 SUCCESS；服务级 Helm 配置持久化与自动审批尚未实现，默认关闭。 |
 
 Job 保留最近 `30` 次构建记录。回滚前不删除镜像、Maven 制品或构建记录；部署失败时先检查 Helm 历史、Pod 状态和事件。
 
 手工构建通过后再接入 GitHub Webhook：创建 `github-webhook-secret` 的 Secret text 凭据，为 Jenkins 准备可被 GitHub 访问的公网 HTTPS 地址，在 Job 中启用触发器，再在 GitHub Webhooks 页面填入同一地址和密钥。推送测试提交后应只触发一次构建。GitHub 触发 Jenkins 与 Jenkins 回调平台是两条独立链路，密钥不得混用。
 
-自动 K3s 部署属于后续工作：需要先为每个服务增加并审核 Helm Chart 路径、Release 名称和目标值文件，再由平台派发这些受控参数。未完成该数据模型与审批策略前，不得将 `DEPLOY_ENABLED` 默认改为 `true`。
+2026-11-11 已完成单次受控 K3s 部署验证。后续自动部署仍需为每个服务保存并审核 Helm Chart、Release 和目标值文件，再由平台派发受控参数；不将全局 `DEPLOY_ENABLED` 默认改为 `true`。本次复现参数与限制见 [最新验证记录](../../docs/LOCAL_PIPELINE_VERIFICATION_20261111.md)。
 
 ## 9. 实际部署顺序
 
@@ -283,7 +289,7 @@ Job 保留最近 `30` 次构建记录。回滚前不删除镜像、Maven 制品�
 8. 创建测试流水线，顺序验证：检出、Maven 测试、制品发布、镜像推送、Helm 校验、K3s 部署与健康检查。
 9. 设定保留 30 次构建记录；首次构建失败后验证不会发布 Maven 制品或 Docker 镜像。
 
-## 10. 验收记录模板
+## 10. 验收记录
 
 | 验收项 | 结果 | 证据 |
 |---|---|---|
@@ -291,21 +297,23 @@ Job 保留最近 `30` 次构建记录。回滚前不删除镜像、Maven 制品�
 | Jenkins 主配置持久化 | 通过 | 重启后登录入口恢复，`devops-jenkins-home` 仍挂载 |
 | 首次管理员与建议插件 | 通过（用户人工验收） | 用户提供的 Jenkins 控制台截图，质量等级 B |
 | 流水线最小插件 | 通过 | Pipeline、Git、Credentials Binding、Docker Pipeline、Kubernetes CLI、Maven Integration 均已安装，重启后控制器可用 |
-| 流水线模板真实地址与权限边界 | 通过静态复核 | 控制器不构建；仅 `dev`、`test`；`HELM_DRIVER=configmap` |
+| 流水线模板真实地址与权限边界 | 通过静态复核及本机部署 | 控制器不构建；本次目标 `test-1004151001-v2`；`HELM_DRIVER=configmap` |
 | 构建 Agent Compose、入口脚本与镜像工具 | 通过 | `docker compose config --quiet`、`sh -n` 均通过；`devops-jenkins-agent:local` 已构建并实际复核 JDK、Maven、Docker CLI、kubectl 与 Helm 版本 |
 | 构建 Agent 连接与运行状态 | 通过 | Jenkins 节点页显示 `devops-build` 在线；容器为 `running`、重启次数为 `0` |
 | Jenkins 部署 RBAC | 通过 | `platform-infra/jenkins-deployer` 可修改 `dev`、`test` Deployment，不能读取 Secret、Namespace 或节点 |
-| Maven 测试失败会停止 | 待 Job 创建 | 构建日志 |
-| Release / Snapshot 制品发布 | 待流水线验证 | Nexus 仓库与校验和 |
-| Docker 镜像推送 | 待流水线验证 | `docker-hosted` 仓库 |
-| K3s 部署与健康检查 | 待 Agent 和流水线验证 | Jenkins 构建记录、Kubernetes 状态 |
-| 失败后回滚 | 待 Helm Release 创建 | Helm 历史与回滚记录 |
+| Maven 测试失败会停止 | 未做失败注入 | 成功路径已通过；不能替代测试失败场景验收 |
+| Maven 制品发布 | 本次 Snapshot 通过 | #14、#17；Release 发布未单独验收 |
+| Docker 镜像推送 | 通过 | #14、#17；平台镜像记录为 PUBLISHED |
+| K3s 部署与健康检查 | 通过 | #17；Release 版本 3、Pod Ready、四个接口 HTTP 200 |
+| 失败后回滚 | 未演练 | 已有 Helm 历史，未实际执行回滚 |
 
 ## 11. 当前实施记录
 
+下列按日期保留历史事实；早期“待配置”和旧令牌到期时间不作为当前状态。2026-11-11 已完成 #14 构建与 #17 部署验收，当前令牌、参数和故障处理见 [专项记录](../../docs/LOCAL_PIPELINE_VERIFICATION_20261111.md)。
+
 1. `devops-jenkins` 已通过 [docker-compose.yml](docker-compose.yml) 启动，且只监听 `127.0.0.1:18090`。
 2. `/login` 返回 HTTP `200`；重启控制器后入口仍可访问，说明 Jenkins Home 已由独立数据卷持久化。
-3. 初始解锁密码曾由脚本写入项目根目录已忽略的 `LOCAL_CREDENTIALS.txt`，文件与 `infra/jenkins/.env` 均为 600 权限；首次管理员创建完成后，应由管理员手工更新或清除该一次性记录，文档不记录密码值。
+3. 初始解锁密码曾由脚本写入项目根目录已忽略的 `LOCAL_CREDENTIALS.txt`，文件与 `infra/.env.infra` 均为 600 权限；首次管理员创建完成后，应由管理员手工更新或清除该一次性记录，文档不记录密码值。
 4. 用户于 2026-10-05 完成首次管理员创建并进入 Jenkins 控制台；安装界面已选择“安装建议插件”。该项证据来自用户提供的界面截图，质量等级为 B。
 5. 已安装 Pipeline、Git、Credentials Binding、Docker Pipeline、Kubernetes CLI、Maven Integration，并完成 Jenkins 重启后的插件文件与控制器可用性复核。
 6. 插件安装前已将 Jenkins Home 备份至 `~/.codex/backups/jenkins--devops-jenkins-home--20261005-174500-before-plugin-install.tar.gz`，权限为 600；安装后控制器恢复正常，未执行回滚。

@@ -1,9 +1,11 @@
 # DevOps 平台实施路线与执行清单
 
 > 文档版本：F1.21
-> 更新日期：2026-10-28
-> 当前状态：第二、三、四阶段已完成本期验收；第五阶段已完成内部执行记录和外部适配层代码，待真实凭据、Jenkins 任务联调和浏览器验收
+> 更新日期：2026-11-11
+> 当前状态：第二、三、四阶段已完成本期验收；2026-11-11 已完成本机真实构建、镜像发布、K3s 部署与签名回调验证；第五阶段的平台完整浏览器验收、服务级 Helm 配置管理与权限收敛仍未完成。
 > 适用目录：`/Users/vincent/Projects/AiCode/devops/devops-platform`
+
+本机六步流程中，第 4 步由 Jenkins #14 完成构建与镜像发布，第 5 步完成集群、命名空间、凭据及 Chart 检查，第 6 步由 #17 完成部署、平台结果登记和健康检查。具体操作、验收证据、故障原因与实际解决方式见 [2026-11-11 验证记录](LOCAL_PIPELINE_VERIFICATION_20261111.md)。这些步骤编号不同于本计划的阶段编号；后文早期记录保留原验证时间，不代表当前运行状态。
 
 ## 1. 文档目的
 
@@ -52,7 +54,7 @@
 | 第二阶段 | 项目、环境、微服务管理 | 已完成 | “项目 → 环境 → 微服务”主链路、登录权限和页面交互均已验收确认 |
 | 第三阶段 | Nexus 私服和镜像仓库 | 已完成 | Maven 和 Docker 制品可以上传、下载并在重启后保留 |
 | 第四阶段 | K3s 测试集群 | 已完成 | 单节点集群、Namespace、Nexus 拉取、HTTP Ingress 已验收；平台工作负载待镜像和集群基础 Service 就绪 |
-| 第五阶段 | 多仓库自动构建部署 | 进行中 | Jenkins 基础设施、构建 Agent 和凭据已准备；待完成双仓库模型、平台编排、实际流水线与外部回调验证 |
+| 第五阶段 | 多仓库自动构建部署 | 进行中 | 本机双仓库检出、真实构建、镜像发布、受控部署和 Jenkins 回调已验证；完整浏览器验收、服务级 Helm 配置管理及权限收敛未完成，GitHub 外部触发未验收 |
 | 第六阶段 | Nacos 配置和服务发现 | 待开始 | 业务微服务可以注册、发现和读取配置 |
 | 第七阶段 | Redis 业务能力 | 待开始 | 缓存、锁、幂等等场景按需接入 |
 | 第八阶段 | 权限、审计、监控和回滚 | 待开始 | 平台具备基本运维和安全能力 |
@@ -88,18 +90,24 @@
 ### 4.3 本地启动方式
 
 ```bash
-cd /Users/vincent/Projects/AiCode/devops/devops-platform/infra/local
-cp .env.example .env
-docker compose up -d postgres redis
+cd /Users/vincent/Projects/AiCode/devops/devops-platform
+docker compose --env-file infra/.env.infra -f infra/local/docker-compose.yml up -d postgres redis
 ```
 
 启动后端：
 
 ```bash
-cd /Users/vincent/Projects/AiCode/devops/devops-platform/backend
-export DB_PASSWORD="$(sed -n 's/^POSTGRES_PASSWORD=//p' ../infra/local/.env | head -n 1)"
-mvn spring-boot:run
+cd /Users/vincent/Projects/AiCode/devops/devops-platform
+(
+  set -a
+  . ./backend/.env.backend
+  set +a
+  cd backend
+  mvn spring-boot:run
+)
 ```
+
+`backend/.env.backend` 与 `infra/.env.infra` 为受保护的本机配置，建议权限 `600`，不提交 Git。后端配置须手动加载，修改后重新启动；首次创建平台管理员前需填写密码。后端 `DB_PASSWORD` 应与目标数据库用户实际密码一致。Nexus 初始化、备份和恢复脚本及 K3s 拉取凭据脚本均读取 `infra/.env.infra`，详见 [Nexus 运维说明](../infra/nexus/OPERATIONS.md)。
 
 启动前端：
 
@@ -482,7 +490,7 @@ Docker Desktop：建议分配至少 8 GB，总体建议 10~12 GB
 
 ```text
 infra/nexus/docker-compose.yml
-infra/nexus/.env.example
+infra/.env.infra
 infra/nexus/README.md
 infra/nexus/scripts/init_nexus_database.py
 infra/nexus/scripts/bootstrap_nexus.py
@@ -502,10 +510,12 @@ Compose 配置必须包含：
 
 ```bash
 cd /Users/vincent/Projects/AiCode/devops/devops-platform
-docker compose --env-file infra/nexus/.env -f infra/nexus/docker-compose.yml up -d
+docker compose --env-file infra/.env.infra -f infra/nexus/docker-compose.yml up -d
 python3 infra/nexus/scripts/bootstrap_nexus.py
-docker compose --env-file infra/nexus/.env -f infra/nexus/docker-compose.yml ps
+docker compose --env-file infra/.env.infra -f infra/nexus/docker-compose.yml ps
 ```
+
+初始化和引导脚本现在统一读取 `infra/.env.infra`；执行前确认该文件与实际服务一致。旧的分散配置文件已清理，不能再作为运行时配置入口。
 
 #### 6.6.4 建议的本地仓库端口
 
@@ -519,12 +529,12 @@ docker compose --env-file infra/nexus/.env -f infra/nexus/docker-compose.yml ps
 #### 6.6.5 Nexus 初始化和仓库配置
 
 1. 访问 `http://127.0.0.1:18081`，等待管理页面和健康检查可用。
-2. `bootstrap_nexus.py` 会在首次执行时读取一次性 `admin.password`，并立即替换为 `infra/nexus/.env` 中的 `NEXUS_ADMIN_PASSWORD`；后续不会重置已存在账号密码。
+2. `bootstrap_nexus.py` 会在首次执行时读取一次性 `admin.password`，并立即替换为 `infra/.env.infra` 中的 `NEXUS_ADMIN_PASSWORD`；后续不会重置已存在账号密码。
 3. 已由管理员在管理界面确认 Nexus Community EULA；未确认前，Maven 和 Docker 仓库内容访问会被 Nexus 拒绝。
 4. Docker Bearer Token Realm 已启用；Maven Hosted、Proxy、Group 仓库和 Docker Hosted、Proxy、Group 仓库均已创建。
 5. 已创建最小权限账号：`jenkins-publisher` 可发布 Maven 制品并推送 Docker 镜像，`k3s-puller` 仅可读取 Docker 镜像；两者均不具备 Nexus 管理权限。
 6. 本地只使用端口连接器访问 Docker 仓库；同一 Nexus 实例不能同时混用端口连接器、路径路由和子域名路由。
-7. Maven、Docker 和管理员密码仅保存在受保护的 `.env` 与本机 `LOCAL_CREDENTIALS.txt`，不得写入 Git 或 Jenkinsfile。
+7. Maven、Docker 和管理员密码保存在受保护的本机配置或凭据管理器中，不得写入 Git 或 Jenkinsfile；已有 `LOCAL_CREDENTIALS.txt` 等历史副本也须按敏感文件保护。
 
 #### 6.6.6 Nexus 验证顺序
 
@@ -677,6 +687,8 @@ Helm 校验
 - Jenkins 回调签名与幂等处理。
 
 ### 8.6 当前实施记录
+
+2026-11-11 更新：原六步流程第 4～6 步已完成本机验收，#17 的构建、镜像、部署及健康响应一致。以下早期条目保留其验证时点；其中“待真实构建”、旧令牌和待配置状态已由本次 [专项记录](LOCAL_PIPELINE_VERIFICATION_20261111.md) 更新。后端仍包含未提交工作区代码，不能视为全部交付到远端。
 
 - 已使用固定镜像 `jenkins/jenkins:2.580.1-lts-jdk21` 启动 `devops-jenkins`，并创建独立 `devops-jenkins-home` 数据卷；`127.0.0.1:18090/login` 和重启持久化均已通过。
 - Jenkins 初始解锁密码曾安全同步至 `LOCAL_CREDENTIALS.txt`；正式管理员已于 2026-10-05 创建后，该一次性记录应由管理员手工更新或清除。该文件及 Jenkins `.env` 均受 Git 忽略且权限为 600。
@@ -850,7 +862,7 @@ project-a:test:*
 8. [x] 记录第二阶段前端人工验收结果。
 9. [x] 制定 Nexus 清理策略，并完成一致性备份和隔离恢复演练。
 10. [x] 完成第四阶段：单节点 K3s、Namespace、Nexus 镜像拉取和 HTTP Ingress 已验收。
-11. [~] 第五阶段进行中：Jenkins 基础设施、构建 Agent 和凭据已准备；待开发双仓库模型、平台编排、实际流水线和外部回调。
+11. [~] 第五阶段进行中：本机真实构建、镜像发布、受控部署和 Jenkins 回调已验证；待完成浏览器验收、服务级 Helm 配置管理、权限收敛及 GitHub 外部触发验证。
 12. [ ] 开始第六阶段：启用 Nacos。
 13. [ ] 开始第七阶段：按实际场景接入 Redis。
 
@@ -872,12 +884,12 @@ project-a:test:*
 1. 已执行并核验 V6、V7：六张表、索引、约束和默认测试数据迁移均已确认；当前接口已在不改动旧字段的前提下接入新记录模型。
 2. 已实现现有和新建服务的代码仓库、构建定义和环境发布策略接口与前端配置入口；浏览器人工验收按用户要求暂缓，后续再执行独立仓库和单仓库多模块场景。
 3. 已实现平台构建、镜像、部署记录的状态流转，以及 GitHub Webhook 验签、去重、分支过滤和变更路径匹配；下一步接入真实 Webhook 密钥并验证事件到构建记录的完整链路。
-4. 已完成 Jenkins 参数化流水线、事务提交后自动派发、签名回调和镜像制品自动登记；下一步在 Jenkins 配置 `devops-jenkins-callback-secret`、平台受保护环境变量和服务账号，再执行一次真实 Job 验证队列、回调与镜像推送。
-5. 已提供 K3s Helm 部署和回滚适配器；`k3s-kubeconfig` 已更新为 7 天令牌，需在 2026-10-31 01:39:09（北京时间）前轮换。当前不自动部署：须先确认并设计服务级 Helm Chart 路径、Release 名称和目标值文件的存储与审批，再验证 Helm、健康检查和回滚。
-6. 将 `host.docker.internal:18082` 调整为受信任的 TLS 镜像仓库，或经确认后配置 Docker Desktop 的 HTTP 例外，再验证镜像推送。
+4. Jenkins 真实构建、签名回调及镜像登记已由 #14、#17 验证；下一步复核并提交尚在本机工作区的后端修改，完成平台浏览器验收。
+5. #17 已受控完成 Helm 部署和健康检查；全局部署默认仍关闭。后续先设计服务级 Chart、Release、目标值文件的持久化与审批，再扩展自动部署并演练回滚。`k3s-kubeconfig` 令牌须在 2026-11-18 03:20:19（北京时间）前同步轮换本机与 Jenkins 两处。
+6. 本机 `host.docker.internal:18082` 的 HTTP 例外及 Docker 代理绕过已配置并验证推送；生产 TLS、Agent 主机公钥持久化、凭据权限收敛仍待处理。
 7. GitHub/Gitee Webhook 的公网 HTTPS 地址、回调密钥和仓库访问凭据依赖外部账号或决策；未提供时不得伪造验证，记录为待确认。
 
-本轮下一步操作入口：完成双仓库数据版和迁移方案；基础设施验证继续保留，但不替代平台发布能力验收。
+下一步操作入口：先复核未提交后端代码及权限边界，再完成服务级 Helm 配置设计和浏览器验收；若需要结构调整，单独说明并确认后执行。本机链路验证不能替代第五阶段的完整验收。
 
 ## 15. 需要后续确认的事项
 

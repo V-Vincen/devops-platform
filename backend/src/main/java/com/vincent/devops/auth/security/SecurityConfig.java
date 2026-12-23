@@ -78,6 +78,8 @@ public class SecurityConfig {
                     authorize
                             .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
                             .requestMatchers("/api/v1/auth/login", "/actuator/health", "/error").permitAll()
+                            // Jenkins 不持有平台登录令牌；仅此 POST 入口由控制器强制验证 HMAC 签名。
+                            .requestMatchers(HttpMethod.POST, "/api/v1/integrations/jenkins/callback").permitAll()
                             .requestMatchers("/api/v1/users/**").hasRole("ADMIN")
                             .requestMatchers(HttpMethod.DELETE, "/api/v1/**").hasRole("ADMIN")
                             .anyRequest().authenticated();

@@ -69,6 +69,9 @@ public class JenkinsPipelineDispatchListener {
         parameters.put("SERVICE_ID", event.serviceId().toString());
         parameters.put("PIPELINE_RUN_ID", event.pipelineRunId().toString());
         parameters.put("REPOSITORY_URL", configuration.cloneUrl());
+        if (configuration.credentialReference() != null && !configuration.credentialReference().isBlank()) {
+            parameters.put("GIT_CREDENTIALS_ID", configuration.credentialReference());
+        }
         parameters.put("GIT_REF", run.gitRef());
         if (run.commitSha() != null && !run.commitSha().isBlank()) {
             parameters.put("COMMIT_SHA", run.commitSha());

@@ -78,6 +78,10 @@ public final class JenkinsHttpClient implements JenkinsGateway {
     }
 
     private static void validateParameterName(String name) {
+        // 此参数仅引用 Jenkins 内保存的凭据，不传递凭据内容；其他敏感字段仍禁止传入。
+        if ("GIT_CREDENTIALS_ID".equals(name)) {
+            return;
+        }
         String normalized = name.toLowerCase().replace("_", "");
         if (SENSITIVE_PARAMETER_PARTS.stream().anyMatch(normalized::contains)) {
             throw new IllegalArgumentException("Jenkins 构建参数不能包含 Token、密码或凭据字段");
