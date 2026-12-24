@@ -92,7 +92,8 @@ public interface ReleaseConfigurationMapper {
     @Select("""
             SELECT CAST(p.environment_id AS varchar) AS environmentId, e.code AS environmentCode,
                    e.name AS environmentName, p.release_policy AS releasePolicy,
-                   p.approval_required AS approvalRequired, p.status
+                   p.approval_required AS approvalRequired, p.status,
+                   p.helm_chart_path AS helmChartPath, p.helm_release_name AS helmReleaseName
               FROM service_environment_policy p
               JOIN environment e ON e.id = p.environment_id AND e.deleted = FALSE
              WHERE p.project_id = #{projectId} AND p.service_id = #{serviceId}
@@ -143,11 +144,13 @@ public interface ReleaseConfigurationMapper {
 
     @Update("""
             UPDATE service_environment_policy SET release_policy = #{releasePolicy}, approval_required = #{approvalRequired},
+                   helm_chart_path = #{helmChartPath}, helm_release_name = #{helmReleaseName},
                 updated_at = CURRENT_TIMESTAMP
              WHERE project_id = #{projectId} AND service_id = #{serviceId} AND environment_id = #{environmentId}
                AND deleted = FALSE
             """)
     int updatePolicy(@Param("projectId") Long projectId, @Param("serviceId") Long serviceId,
                      @Param("environmentId") Long environmentId, @Param("releasePolicy") String releasePolicy,
-                     @Param("approvalRequired") boolean approvalRequired);
+                     @Param("approvalRequired") boolean approvalRequired,
+                     @Param("helmChartPath") String helmChartPath, @Param("helmReleaseName") String helmReleaseName);
 }

@@ -30,7 +30,7 @@ public class ReleaseConfigurationController {
     }
 
     @PutMapping
-    @PreAuthorize("@projectAccessService.canOperate(authentication, #projectId)")
+    @PreAuthorize("@projectAccessService.canManageRelease(authentication, #projectId)")
     public ApiResponse<ReleaseConfigurationResponse> update(@PathVariable Long projectId, @PathVariable Long serviceId,
                                                             @Valid @RequestBody UpdateReleaseConfigurationRequest request) {
         return ApiResponse.ok(service.update(projectId, serviceId, request));

@@ -35,7 +35,7 @@ public class ReleaseExecutionController {
     }
 
     @PostMapping("/pipeline-runs")
-    @PreAuthorize("@projectAccessService.canOperate(authentication, #projectId)")
+    @PreAuthorize("@projectAccessService.canManageRelease(authentication, #projectId)")
     public ApiResponse<PipelineRunResponse> createPipelineRun(@PathVariable Long projectId, @PathVariable Long serviceId,
                                                                @Valid @RequestBody CreatePipelineRunRequest request) {
         return ApiResponse.ok(service.createPipelineRun(projectId, serviceId, request));
@@ -56,7 +56,7 @@ public class ReleaseExecutionController {
     }
 
     @PatchMapping("/pipeline-runs/{pipelineRunId}/status")
-    @PreAuthorize("@projectAccessService.canOperate(authentication, #projectId)")
+    @PreAuthorize("@projectAccessService.canManageRelease(authentication, #projectId)")
     public ApiResponse<PipelineRunResponse> updatePipelineRunStatus(
             @PathVariable Long projectId, @PathVariable Long serviceId, @PathVariable Long pipelineRunId,
             @Valid @RequestBody UpdatePipelineRunStatusRequest request
@@ -65,7 +65,7 @@ public class ReleaseExecutionController {
     }
 
     @PostMapping("/pipeline-runs/{pipelineRunId}/image-artifacts")
-    @PreAuthorize("@projectAccessService.canOperate(authentication, #projectId)")
+    @PreAuthorize("@projectAccessService.canManageRelease(authentication, #projectId)")
     public ApiResponse<ImageArtifactResponse> createImageArtifact(
             @PathVariable Long projectId, @PathVariable Long serviceId, @PathVariable Long pipelineRunId,
             @Valid @RequestBody CreateImageArtifactRequest request
@@ -80,7 +80,7 @@ public class ReleaseExecutionController {
     }
 
     @PatchMapping("/image-artifacts/{imageArtifactId}/status")
-    @PreAuthorize("@projectAccessService.canOperate(authentication, #projectId)")
+    @PreAuthorize("@projectAccessService.canManageRelease(authentication, #projectId)")
     public ApiResponse<ImageArtifactResponse> updateImageArtifactStatus(
             @PathVariable Long projectId, @PathVariable Long serviceId, @PathVariable Long imageArtifactId,
             @Valid @RequestBody UpdateImageArtifactStatusRequest request
@@ -89,7 +89,7 @@ public class ReleaseExecutionController {
     }
 
     @PostMapping("/pipeline-runs/{pipelineRunId}/deployments")
-    @PreAuthorize("@projectAccessService.canOperate(authentication, #projectId)")
+    @PreAuthorize("@projectAccessService.canManageRelease(authentication, #projectId)")
     public ApiResponse<DeploymentResponse> createDeployment(
             @PathVariable Long projectId, @PathVariable Long serviceId, @PathVariable Long pipelineRunId,
             @Valid @RequestBody CreateDeploymentRequest request
@@ -104,7 +104,7 @@ public class ReleaseExecutionController {
     }
 
     @PatchMapping("/deployments/{deploymentId}/status")
-    @PreAuthorize("@projectAccessService.canOperate(authentication, #projectId)")
+    @PreAuthorize("@projectAccessService.canManageRelease(authentication, #projectId)")
     public ApiResponse<DeploymentResponse> updateDeploymentStatus(
             @PathVariable Long projectId, @PathVariable Long serviceId, @PathVariable Long deploymentId,
             @Valid @RequestBody UpdateDeploymentStatusRequest request

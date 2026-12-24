@@ -57,7 +57,8 @@ public class ReleaseConfigurationServiceImpl implements ReleaseConfigurationServ
                 throw new ResourceNotFoundException("发布配置已不存在或已变更，请刷新后重试");
             }
             for (UpdateReleaseConfigurationRequest.EnvironmentPolicyRequest policy : request.environmentPolicies()) {
-                if (mapper.updatePolicy(projectId, serviceId, Long.valueOf(policy.environmentId()), policy.releasePolicy(), policy.approvalRequired()) != 1) {
+                if (mapper.updatePolicy(projectId, serviceId, Long.valueOf(policy.environmentId()), policy.releasePolicy(), policy.approvalRequired(),
+                        policy.helmChartPath(), policy.helmReleaseName()) != 1) {
                     throw new IllegalArgumentException("只能修改当前微服务已关联环境的发布策略");
                 }
             }
@@ -73,6 +74,10 @@ public class ReleaseConfigurationServiceImpl implements ReleaseConfigurationServ
         existing.forEach(policy -> existingIds.add(policy.environmentId()));
         Set<String> requestedIds = new HashSet<>();
         for (UpdateReleaseConfigurationRequest.EnvironmentPolicyRequest policy : requested) {
+            if ((policy.helmChartPath() == null) != (policy.helmReleaseName() == null)
+                    || ("AUTO_BUILD_AUTO_DEPLOY".equals(policy.releasePolicy()) && policy.helmChartPath() == null)) {
+                throw new IllegalArgumentException("Chart 目录和 Release 名称需同时填写，自动部署时必填");
+            }
             if (!requestedIds.add(policy.environmentId())) {
                 throw new IllegalArgumentException("发布策略不能包含重复环境");
             }

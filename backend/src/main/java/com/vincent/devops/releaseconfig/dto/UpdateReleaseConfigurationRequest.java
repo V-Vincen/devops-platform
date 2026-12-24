@@ -32,7 +32,11 @@ public record UpdateReleaseConfigurationRequest(
     public record EnvironmentPolicyRequest(
             @NotBlank(message = "环境 ID 不能为空") @Pattern(regexp = "^[0-9]+$", message = "环境 ID 格式不正确") String environmentId,
             @NotBlank(message = "发布策略不能为空") @Pattern(regexp = "^(MANUAL_ONLY|AUTO_BUILD_MANUAL_DEPLOY|AUTO_BUILD_AUTO_DEPLOY)$", message = "发布策略不合法") String releasePolicy,
-            boolean approvalRequired
+            @jakarta.validation.constraints.NotNull Boolean approvalRequired,
+            @Size(max = 500) @Pattern(regexp = "[a-zA-Z0-9_][a-zA-Z0-9_.-]*(/[a-zA-Z0-9_][a-zA-Z0-9_.-]*)*",
+                    message = "Chart 必须是仓库内相对目录") String helmChartPath,
+            @Size(max = 53) @Pattern(regexp = "[a-z0-9]([a-z0-9-]*[a-z0-9])?",
+                    message = "Release 名称只允许小写字母、数字和内部连字符") String helmReleaseName
     ) {
     }
 }

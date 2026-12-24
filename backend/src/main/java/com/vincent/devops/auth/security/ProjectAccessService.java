@@ -66,6 +66,10 @@ public class ProjectAccessService {
      * 删除项目、环境或微服务需要管理员权限。
      */
     public boolean canDelete(Authentication authentication, Long projectId) {
+        return canManageRelease(authentication, projectId);
+    }
+
+    public boolean canManageRelease(Authentication authentication, Long projectId) {
         return !securityEnabled || (isAdmin(authentication) && canRead(authentication, projectId));
     }
 

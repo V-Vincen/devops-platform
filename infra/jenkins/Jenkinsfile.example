@@ -61,6 +61,7 @@ pipeline {
         string(name: 'IMAGE_REPOSITORY', defaultValue: '', description: '目标镜像仓库')
         string(name: 'ENVIRONMENT_CODE', defaultValue: '', description: '平台目标环境编码')
         string(name: 'CALLBACK_URL', defaultValue: '', description: 'DevOps 平台 Jenkins 回调地址')
+        booleanParam(name: 'APPROVAL_REQUIRED', defaultValue: true, description: '部署前由发布审批组确认')
         booleanParam(name: 'DEPLOY_ENABLED', defaultValue: false, description: '仅在提供 Helm 定义后启用部署')
         string(name: 'HELM_CHART_PATH', defaultValue: '', description: '仓库内 Helm Chart 路径')
         string(name: 'HELM_RELEASE_NAME', defaultValue: '', description: 'Helm Release 名称')
@@ -203,6 +204,24 @@ pipeline {
                     if (!params.HELM_CHART_PATH?.trim() || !params.HELM_RELEASE_NAME?.trim() || !params.K8S_NAMESPACE?.trim()) {
                         error('启用部署时必须提供 HELM_CHART_PATH、HELM_RELEASE_NAME 和 K8S_NAMESPACE。')
                     }
+                    if (!(params.HELM_CHART_PATH ==~ /[a-zA-Z0-9_][a-zA-Z0-9_.-]*(\/[a-zA-Z0-9_][a-zA-Z0-9_.-]*)*/)
+                            || !(params.HELM_RELEASE_NAME ==~ /[a-z0-9]([a-z0-9-]*[a-z0-9])?/)
+                            || params.HELM_RELEASE_NAME.length() > 53
+                            || !(params.K8S_NAMESPACE ==~ /[a-z0-9]([a-z0-9-]*[a-z0-9])?/)
+                            || params.K8S_NAMESPACE.length() > 63) {
+                        error('Helm 目录、Release 或命名空间格式错误')
+                    }
+                    sh '''set -eu
+                        chart=$(realpath "$HELM_CHART_PATH")
+                        case "$chart" in "$PWD"/*) test -f "$chart/Chart.yaml" ;; *) exit 1 ;; esac
+                    '''
+                    if (params.APPROVAL_REQUIRED || env.ALLOW_UNATTENDED_DEPLOY != 'true') {
+                        timeout(time: 30, unit: 'MINUTES') {
+                            def reviewer = input message: "确认部署 ${params.HELM_RELEASE_NAME} 至 ${params.K8S_NAMESPACE}？镜像 ${env.RESOLVED_IMAGE_DIGEST}",
+                                submitter: 'release-approvers', submitterParameter: 'REVIEWER', ok: '批准部署'
+                            echo "部署审批通过：${reviewer}"
+                        }
+                    }
                 }
                 withCredentials([file(credentialsId: 'k3s-kubeconfig', variable: 'K3S_KUBECONFIG')]) {
                     withEnv(['HELM_DRIVER=configmap',
@@ -235,6 +254,9 @@ pipeline {
         failure {
             // 镜像发布成功后的部署失败单独记录，保留可用于重试或回滚的镜像。
             script { notifyPlatform(env.DEPLOYMENT_STATUS ? 'SUCCESS' : 'FAILED', "Jenkins 构建或部署 #${env.BUILD_NUMBER} 失败") }
+        }
+        aborted {
+            script { notifyPlatform(env.DEPLOYMENT_STATUS ? 'SUCCESS' : 'CANCELED', "Jenkins #${env.BUILD_NUMBER} 已取消或审批超时") }
         }
         always {
             archiveArtifacts artifacts: '**/target/*.jar', allowEmptyArchive: true

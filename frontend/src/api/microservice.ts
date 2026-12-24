@@ -28,6 +28,8 @@ export interface EnvironmentReleasePolicy {
   environmentName: string
   releasePolicy: 'MANUAL_ONLY' | 'AUTO_BUILD_MANUAL_DEPLOY' | 'AUTO_BUILD_AUTO_DEPLOY'
   approvalRequired: boolean
+  helmChartPath: string | null
+  helmReleaseName: string | null
   status: 'ACTIVE' | 'DISABLED'
 }
 
@@ -53,7 +55,7 @@ export interface ReleaseConfiguration {
 
 export type UpdateReleaseConfigurationRequest = Omit<ReleaseConfiguration,
   'serviceId' | 'repositoryId' | 'buildSpecId' | 'environmentPolicies'> & {
-  environmentPolicies: Pick<EnvironmentReleasePolicy, 'environmentId' | 'releasePolicy' | 'approvalRequired'>[]
+  environmentPolicies: Pick<EnvironmentReleasePolicy, 'environmentId' | 'releasePolicy' | 'approvalRequired' | 'helmChartPath' | 'helmReleaseName'>[]
 }
 
 export interface MicroserviceQuery {

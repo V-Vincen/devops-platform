@@ -85,6 +85,7 @@ devops:
       webhook-secret: ${DEVOPS_GITHUB_WEBHOOK_SECRET:}
     jenkins:
       enabled: ${DEVOPS_JENKINS_ENABLED:false}
+      deployment-enabled: ${DEVOPS_JENKINS_DEPLOYMENT_ENABLED:false}
       base-url: ${JENKINS_BASE_URL:}
       username: ${JENKINS_USERNAME:}
       api-token: ${JENKINS_API_TOKEN:}

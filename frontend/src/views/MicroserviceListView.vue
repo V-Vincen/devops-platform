@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { useAuthStore } from '../stores/auth'
+const auth = useAuthStore()
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import {
   Delete,
@@ -433,7 +435,10 @@ async function submitReleaseConfiguration() {
       buildType: releaseForm.buildType, buildCommand: releaseForm.buildCommand || null,
       dockerfilePath: releaseForm.dockerfilePath, dockerContextPath: releaseForm.dockerContextPath,
       imageRepository: releaseForm.imageRepository,
-      environmentPolicies: releaseForm.environmentPolicies.map(({ environmentId, releasePolicy, approvalRequired }) => ({ environmentId, releasePolicy, approvalRequired })),
+      environmentPolicies: releaseForm.environmentPolicies.map(policy => ({
+        environmentId: policy.environmentId, releasePolicy: policy.releasePolicy, approvalRequired: policy.approvalRequired,
+        helmChartPath: policy.helmChartPath?.trim() || null, helmReleaseName: policy.helmReleaseName?.trim() || null,
+      })),
     })
     releaseVisible.value = false
     await loadPage()
@@ -696,7 +701,7 @@ watch(() => route.fullPath, async () => {
     </el-dialog>
 
     <el-dialog v-model="releaseVisible" title="构建与发布配置" width="760px">
-      <el-form v-loading="releaseLoading" ref="releaseFormRef" :model="releaseForm" :rules="releaseRules" label-width="128px">
+      <el-form :disabled="auth.user?.role !== 'ADMIN'" v-loading="releaseLoading" ref="releaseFormRef" :model="releaseForm" :rules="releaseRules" label-width="128px">
         <el-form-item label="仓库标识" prop="repositoryKey"><el-input v-model="releaseForm.repositoryKey" placeholder="例如 platform-monorepo" /></el-form-item>
         <el-form-item label="代码平台"><el-select v-model="releaseForm.provider" class="form-control"><el-option label="GitHub" value="GITHUB" /><el-option label="Gitee" value="GITEE" /></el-select></el-form-item>
         <el-form-item label="Git 克隆地址" prop="cloneUrl"><el-input v-model="releaseForm.cloneUrl" /></el-form-item>
@@ -713,10 +718,12 @@ watch(() => route.fullPath, async () => {
         <el-divider content-position="left">环境发布策略</el-divider>
         <div v-for="policy in releaseForm.environmentPolicies" :key="policy.environmentId" class="form-grid">
           <el-form-item :label="`${policy.environmentName}（${policy.environmentCode}）`"><el-select v-model="policy.releasePolicy" class="form-control"><el-option label="仅手动发布" value="MANUAL_ONLY" /><el-option label="自动构建，手动部署" value="AUTO_BUILD_MANUAL_DEPLOY" /><el-option label="自动构建并部署" value="AUTO_BUILD_AUTO_DEPLOY" /></el-select></el-form-item>
-          <el-form-item label="人工确认"><el-switch v-model="policy.approvalRequired" active-text="需要" inactive-text="不需要" /></el-form-item>
+          <el-form-item label="Helm Chart"><el-input v-model="policy.helmChartPath" maxlength="500" placeholder="仓库相对路径，如 deploy/chart" /></el-form-item>
+          <el-form-item label="Release 名称"><el-input v-model="policy.helmReleaseName" maxlength="53" placeholder="如 orders-test" /></el-form-item>
+          <el-form-item label="Jenkins 审批"><el-switch v-model="policy.approvalRequired" active-text="需要" inactive-text="不需要" /></el-form-item>
         </div>
       </el-form>
-      <template #footer><el-button @click="releaseVisible = false">取消</el-button><el-button type="primary" :loading="releaseSubmitting" @click="submitReleaseConfiguration">保存</el-button></template>
+      <template #footer><el-button @click="releaseVisible = false">取消</el-button><el-button type="primary" v-if="auth.user?.role === 'ADMIN'" :loading="releaseSubmitting" @click="submitReleaseConfiguration">保存</el-button></template>
     </el-dialog>
 
     <el-drawer v-model="executionVisible" title="构建与发布记录" size="78%" @closed="closeReleaseExecutions">

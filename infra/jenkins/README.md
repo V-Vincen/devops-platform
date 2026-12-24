@@ -328,3 +328,15 @@ Job 保留最近 `30` 次构建记录。回滚前不删除镜像、Maven 制品�
 **Credentials**²：Jenkins 受保护保存的用户名密码、令牌、证书或配置文件。  
 **Webhook**³：代码平台在提交事件发生时主动通知 Jenkins 的回调机制。  
 **Helm**⁴：以可版本化配置安装、升级和回滚 Kubernetes 应用的工具。
+
+## V8 服务环境 Helm 配置与审批
+
+升级时保持 `DEVOPS_JENKINS_DEPLOYMENT_ENABLED=false`。先应用 Flyway V8，再更新受信任的 Jenkinsfile，检查 Job 已加载 `APPROVAL_REQUIRED` 参数。Jenkins Agent 需提供 realpath，控制器需支持 Pipeline Input Step。将审批人员加入 `release-approvers` 组，限制 Job 的构建、配置和重放权限。Jenkins 管理员可以批准 input，平台服务账号不能持有管理员权限或审批组成员资格。
+
+管理员在微服务的“构建配置”中按环境填写仓库相对目录（例如 deploy/chart）和 Release 名称（例如 orders-test）。手动模式可同时留空。旧策略缺少 Helm 配置时仅构建。管理员可修改发布配置及执行记录，项目成员可查看。签名回调独立验签。
+
+确认目标集群、命名空间和凭据权限后，才可在测试环境打开上述开关。仅启用 Jenkins、环境及策略有效、命名空间非空、策略为自动构建并部署且 Helm 定义完整时，平台才下发部署参数。此开关控制平台派发，无法阻止直接在 Jenkins 手工传参。
+
+流水线默认在获取 kubeconfig 前等待审批，30 分钟超时。仅当受信任的 Jenkins 环境显式设置 `ALLOW_UNATTENDED_DEPLOY=true` 且策略关闭审批时才跳过。拒绝或超时会取消任务，审批历史保存在 Jenkins。关闭总开关可停止平台派发新的部署，已排队和运行中的任务须在 Jenkins 单独处理。
+
+验收时先验证构建默认不部署，再分别测试拒绝、批准、超时、重复签名回调和失败后回滚。核对镜像摘要、Helm revision、Pod 就绪和业务健康检查。平台登记 ROLLBACK 记录不会自行执行 helm rollback。

@@ -23,6 +23,7 @@ import java.util.Map;
  */
 @Component
 public class JenkinsPipelineDispatchListener {
+    private final boolean deploymentEnabled;
     private final JenkinsBuildDispatcher dispatcher;
     private final ReleaseExecutionService releaseExecutionService;
     private final ReleaseConfigurationService releaseConfigurationService;
@@ -31,7 +32,9 @@ public class JenkinsPipelineDispatchListener {
     public JenkinsPipelineDispatchListener(JenkinsBuildDispatcher dispatcher,
                                            ReleaseExecutionService releaseExecutionService,
                                            ReleaseConfigurationService releaseConfigurationService,
-                                           EnvironmentService environmentService) {
+                                           EnvironmentService environmentService,
+            @org.springframework.beans.factory.annotation.Value("${devops.integration.jenkins.deployment-enabled:false}") boolean deploymentEnabled) {
+        this.deploymentEnabled = deploymentEnabled;
         this.dispatcher = dispatcher;
         this.releaseExecutionService = releaseExecutionService;
         this.releaseConfigurationService = releaseConfigurationService;
@@ -62,7 +65,7 @@ public class JenkinsPipelineDispatchListener {
                 new UpdatePipelineRunStatusRequest("PENDING", dispatcher.jobName(), null, result.queueUrl(), null));
     }
 
-    private static Map<String, String> buildParameters(PipelineRunCreatedEvent event, PipelineRunResponse run,
+    private Map<String, String> buildParameters(PipelineRunCreatedEvent event, PipelineRunResponse run,
                                                         ReleaseConfigurationResponse configuration, EnvironmentEntity environment) {
         Map<String, String> parameters = new LinkedHashMap<>();
         parameters.put("PROJECT_ID", event.projectId().toString());
@@ -85,6 +88,21 @@ public class JenkinsPipelineDispatchListener {
         if (environment.getNamespace() != null && !environment.getNamespace().isBlank()) {
             parameters.put("K8S_NAMESPACE", environment.getNamespace());
         }
+        parameters.put("DEPLOY_ENABLED", "false");
+        if (!deploymentEnabled || !"ACTIVE".equals(environment.getStatus())) {
+            return parameters;
+        }
+        configuration.environmentPolicies().stream()
+                .filter(p -> event.environmentId().toString().equals(p.environmentId()))
+                .filter(p -> "ACTIVE".equals(p.status()) && "AUTO_BUILD_AUTO_DEPLOY".equals(p.releasePolicy()))
+                .filter(p -> p.helmChartPath() != null && p.helmReleaseName() != null)
+                .filter(p -> parameters.containsKey("K8S_NAMESPACE"))
+                .findFirst().ifPresent(p -> {
+                    parameters.put("HELM_CHART_PATH", p.helmChartPath());
+                    parameters.put("HELM_RELEASE_NAME", p.helmReleaseName());
+                    parameters.put("APPROVAL_REQUIRED", Boolean.toString(p.approvalRequired()));
+                    parameters.put("DEPLOY_ENABLED", "true");
+                });
         return parameters;
     }
 

@@ -144,6 +144,10 @@ public class ReleaseExecutionServiceImpl implements ReleaseExecutionService {
         if ("FAILED".equals(target) && (request.failureSummary() == null || request.failureSummary().isBlank())) {
             throw new IllegalArgumentException("构建失败时必须提供失败摘要");
         }
+        // 重试终态回调时保留首次完成时间和 Jenkins 元数据。
+        if (target.equals(current.status()) && isTerminal(target)) {
+            return toResponse(current);
+        }
         if (target.equals(current.status()) && request.jenkinsJobName() == null && request.jenkinsBuildNumber() == null
                 && request.jenkinsBuildUrl() == null && request.failureSummary() == null) {
             return toResponse(current);
@@ -223,6 +227,9 @@ public class ReleaseExecutionServiceImpl implements ReleaseExecutionService {
         }
         Long artifactId = parseId(request.imageArtifactId());
         ImageArtifactRow artifact = getImageArtifactRow(projectId, serviceId, artifactId);
+        if (!pipelineRunId.toString().equals(artifact.pipelineRunId())) {
+            throw new IllegalArgumentException("镜像不属于本次构建");
+        }
         if (!"PUBLISHED".equals(artifact.status())) {
             throw new IllegalArgumentException("只有已发布的镜像制品才能部署");
         }
@@ -235,9 +242,14 @@ public class ReleaseExecutionServiceImpl implements ReleaseExecutionService {
         if ("ROLLBACK".equals(operationType) && previousDeploymentId == null) {
             throw new IllegalArgumentException("回滚必须提供上一次成功部署记录");
         }
+        if ("DEPLOY".equals(operationType) && previousDeploymentId != null) {
+            throw new IllegalArgumentException("普通部署不能指定回滚目标");
+        }
         if (previousDeploymentId != null) {
             DeploymentRow previous = requireDeployment(projectId, serviceId, previousDeploymentId);
-            if (!run.environmentId().equals(previous.environmentId()) || !"SUCCESS".equals(previous.status())) {
+            if (!run.environmentId().equals(previous.environmentId()) || !"SUCCESS".equals(previous.status())
+                    || !artifact.id().equals(previous.imageArtifactId())
+                    || !java.util.Objects.equals(previous.helmReleaseName(), blankToNull(request.helmReleaseName()))) {
                 throw new IllegalArgumentException("回滚目标必须是同一环境的成功部署记录");
             }
         }

@@ -7,6 +7,8 @@ public record EnvironmentPolicyResponse(
         String environmentName,
         String releasePolicy,
         boolean approvalRequired,
-        String status
+        String status,
+        String helmChartPath,
+        String helmReleaseName
 ) {
 }

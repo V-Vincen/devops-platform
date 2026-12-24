@@ -2,6 +2,7 @@ package com.vincent.devops.integration.jenkins;
 
 import com.vincent.devops.environment.domain.EnvironmentEntity;
 import com.vincent.devops.environment.service.EnvironmentService;
+import com.vincent.devops.releaseconfig.dto.EnvironmentPolicyResponse;
 import com.vincent.devops.releaseconfig.dto.ReleaseConfigurationResponse;
 import com.vincent.devops.releaseconfig.service.ReleaseConfigurationService;
 import com.vincent.devops.releaseexecution.dto.PipelineRunResponse;
@@ -38,6 +39,24 @@ class JenkinsPipelineDispatchListenerTest {
     private EnvironmentService environmentService;
 
     @Test
+    void dispatchesApprovedPolicyOnlyWhenDeploymentIsEnabled() {
+        var listener = new JenkinsPipelineDispatchListener(dispatcher, releaseExecutionService,
+                releaseConfigurationService, environmentService, true);
+        when(dispatcher.isEnabled()).thenReturn(true);
+        when(releaseExecutionService.getPipelineRun(1L, 2L, 4L)).thenReturn(pipelineRun());
+        when(releaseConfigurationService.get(1L, 2L)).thenReturn(configuration());
+        when(environmentService.get(1L, 3L)).thenReturn(environment());
+        when(dispatcher.dispatch(any())).thenReturn(new JenkinsBuildTriggerResult(201, "http://jenkins/queue/item/8"));
+        listener.onPipelineRunCreated(new PipelineRunCreatedEvent(1L, 2L, 3L, 4L));
+        var parameters = stringMapCaptor();
+        verify(dispatcher).dispatch(parameters.capture());
+        assertEquals("true", parameters.getValue().get("DEPLOY_ENABLED"));
+        assertEquals("true", parameters.getValue().get("APPROVAL_REQUIRED"));
+        assertEquals("deploy/chart", parameters.getValue().get("HELM_CHART_PATH"));
+        assertEquals("demo-test", parameters.getValue().get("HELM_RELEASE_NAME"));
+    }
+
+    @Test
     void shouldDispatchCommittedPipelineAndRecordQueueUrl() {
         JenkinsPipelineDispatchListener listener = listener();
         when(dispatcher.isEnabled()).thenReturn(true);
@@ -51,6 +70,7 @@ class JenkinsPipelineDispatchListenerTest {
 
         ArgumentCaptor<Map<String, String>> parameters = stringMapCaptor();
         verify(dispatcher).dispatch(parameters.capture());
+        assertEquals("false", parameters.getValue().get("DEPLOY_ENABLED"));
         assertEquals("4", parameters.getValue().get("PIPELINE_RUN_ID"));
         assertEquals("abc123", parameters.getValue().get("COMMIT_SHA"));
         assertEquals("test", parameters.getValue().get("ENVIRONMENT_CODE"));
@@ -105,7 +125,7 @@ class JenkinsPipelineDispatchListenerTest {
     }
 
     private JenkinsPipelineDispatchListener listener() {
-        return new JenkinsPipelineDispatchListener(dispatcher, releaseExecutionService, releaseConfigurationService, environmentService);
+        return new JenkinsPipelineDispatchListener(dispatcher, releaseExecutionService, releaseConfigurationService, environmentService, false);
     }
 
     @SuppressWarnings({"rawtypes", "unchecked"})
@@ -126,11 +146,13 @@ class JenkinsPipelineDispatchListenerTest {
     private static ReleaseConfigurationResponse configuration() {
         return new ReleaseConfigurationResponse("2", "10", "demo", "GITHUB", "https://github.com/example/demo.git",
                 "main", null, "11", "/", "[\"/**\"]", ".", "MAVEN", null, "Dockerfile", ".",
-                "nexus.local/demo", List.of());
+                "nexus.local/demo", List.of(new EnvironmentPolicyResponse("3", "test", "测试",
+                        "AUTO_BUILD_AUTO_DEPLOY", true, "ACTIVE", "deploy/chart", "demo-test")));
     }
 
     private static EnvironmentEntity environment() {
         EnvironmentEntity environment = new EnvironmentEntity();
+        environment.setStatus("ACTIVE");
         environment.setCode("test");
         environment.setNamespace("test");
         return environment;
