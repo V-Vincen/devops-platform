@@ -1,42 +1,46 @@
 <script setup lang="ts">
-const cards = [
-  { label: '项目数量', value: '—', note: '项目管理模块已接入' },
-  { label: '运行环境', value: 'dev / test', note: 'Kubernetes 环境待接入' },
-  { label: '构建状态', value: '待接入', note: 'Jenkins Pipeline' },
-  { label: '基础设施', value: 'Nexus · Nacos · Redis', note: '按环境配置启用' },
-]
+import { computed, onMounted, ref } from 'vue'
+import { read } from '../api/review'
+const stats = ref<Record<string,number>>({})
+const loading = ref(false)
+const cards = computed(() => {
+  const s=stats.value
+  return [
+    { label:'可访问项目', value:s.projects, note:'项目管理', path:'/projects' },
+    { label:'微服务', value:s.services, note:'服务清单', path:'/microservices' },
+    { label:'运行环境', value:s.environments, note:'环境管理', path:'/environments' },
+    { label:'待审批发布', value:s.waiting, note:'查看申请', path:'/reviews' },
+    { label:'今日构建', value:s.builds, note:'持续集成', path:'/pipelines' },
+    { label:'构建成功率', value:s.succeeded+s.failed ? Math.round(100*s.succeeded/(s.succeeded+s.failed))+'%' : '—', note:'仅计算成功和失败任务', path:'/pipelines' },
+    { label:'今日构建失败', value:s.failed, note:'查看日志', path:'/pipelines' },
+    { label:'今日部署成功', value:s.deployed, note:'持续部署', path:'/deployments' },
+  ]
+})
+async function load() {
+  loading.value=true
+  try { stats.value=await read<Record<string,number>>('dashboard') }
+  finally { loading.value=false }
+}
+onMounted(load)
 </script>
-
 <template>
   <section class="page-section">
-    <div class="page-heading compact-page-heading">
-      <div>
-        <p class="eyebrow">OVERVIEW</p>
-        <div class="page-title-row">
-          <h1>工作台</h1>
-          <span class="page-title-divider" />
-          <p class="page-description">集中查看项目、环境和交付基础设施的准备情况。</p>
-        </div>
-      </div>
+    <div class="page-heading">
+      <div><p class="eyebrow">OVERVIEW</p><h1>工作台</h1></div>
+      <el-button :loading="loading" @click="load">刷新统计</el-button>
     </div>
-
-    <div class="stat-grid">
-      <el-card v-for="card in cards" :key="card.label" shadow="never" class="stat-card">
-        <div class="stat-label">{{ card.label }}</div>
-        <div class="stat-value">{{ card.value }}</div>
-        <div class="stat-note">{{ card.note }}</div>
+    <p class="scope">统计范围为有权访问的项目。今日数据按数据库当天创建的任务统计。</p>
+    <div v-loading="loading" class="stat-grid">
+      <el-card v-for="card in cards" :key="card.label" shadow="hover" class="stat-card">
+        <div class="stat-label">{{card.label}}</div>
+        <div class="stat-value">{{card.value ?? '—'}}</div>
+        <router-link :to="card.path">{{card.note}} →</router-link>
       </el-card>
     </div>
-
-    <el-card shadow="never" class="welcome-card">
-      <div class="welcome-content">
-        <div>
-          <p class="eyebrow">NEXT STEP</p>
-          <h2>先创建一个项目，开始接入第一条流水线</h2>
-          <p>项目管理接口已经具备基础分页和创建能力，后续将继续接入 Gitee、Jenkins 和 Kubernetes。</p>
-        </div>
-        <el-button type="primary" @click="$router.push('/projects')">进入项目管理</el-button>
-      </div>
-    </el-card>
   </section>
 </template>
+<style scoped>
+.scope {color:#60728a; font-size:14px; margin-bottom:22px}
+.stat-card a {color:#2861be;text-decoration:none;font-size:13px}
+.stat-card .stat-value {font-size:32px;font-weight:650}
+</style>

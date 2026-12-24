@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
 import BuildDrawer from './BuildDrawer.vue'
+import { envPath, read } from '../api/review'
 import { events } from '../api/releaseExecution'
 import { useRoute } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
@@ -22,6 +23,13 @@ const branch = ref('')
 const config = ref<ReleaseConfiguration>()
 const runs = ref<PipelineRun[]>([])
 const artifacts = ref<ImageArtifact[]>([])
+const canRequest = ref(false)
+watch([project,environment], async ([p,e]) => {
+  canRequest.value=false
+  if (!p || !e) return
+  const result = await read<{request:boolean}>(envPath(p,e)+'/rights')
+  if (p===project.value && e===environment.value) canRequest.value=result.request
+})
 const history = ref<DeploymentRecord[]>([])
 const busy = ref(false)
 const loading = ref(false)
@@ -102,7 +110,7 @@ async function submit(artifact?: ImageArtifact, prior?: DeploymentRecord) {
     if (!ok) return
     if (artifact) await promote(p,s,e,artifact.id,crypto.randomUUID(),prior?.id)
     else await triggerBuild(p,s,e,branch.value.replace(/^refs\/heads\//, ''))
-    ElMessage.success(action + '请求已登记，请查看执行状态')
+    ElMessage.success(artifact && policy.value?.approvalRequired ? '已提交平台审批' : action + '请求已登记，请查看执行状态')
     await refresh()
   } finally { busy.value = false }
 }
@@ -114,6 +122,7 @@ async function submit(artifact?: ImageArtifact, prior?: DeploymentRecord) {
       <div><p class="eyebrow">{{ cd ? 'CONTINUOUS DELIVERY' : 'CONTINUOUS INTEGRATION' }}</p>
         <h1>{{ cd ? '持续部署' : '持续集成' }}</h1></div>
       <div>
+        <el-button v-if="cd" @click="$router.push('/reviews')">发布审批</el-button>
         <template v-if="auth.user?.role === 'ADMIN'">
           <el-button v-if="!cd" @click="showEvents(true)">Webhook 事件</el-button>
           <el-button :disabled="!service" @click="showEvents(false)">操作审计</el-button>
@@ -137,7 +146,7 @@ async function submit(artifact?: ImageArtifact, prior?: DeploymentRecord) {
           :disabled="loading || !policy || !branch || config?.buildType !== 'MAVEN'" @click="submit()">发起构建</el-button>
       </el-form>
       <small>{{ cd ? ready ? 'Helm · ' + policy?.helmChartPath + ' → ' + policy?.helmReleaseName : '请先在微服务构建配置中填写 Chart 和 Release'
-        : '手动构建仅生成制品，当前模板支持 Maven。' }} 未接入执行器时，请求将保持等待状态。</small>
+        : '手动构建仅生成制品，当前模板支持 Maven。' }} {{cd && policy?.approvalRequired ? "提交后需由其他授权成员审批。" : ""}} 未接入执行器时，请求将保持等待状态。</small>
     </el-card>
     <div v-loading="loading">
       <template v-if="cd">
@@ -147,7 +156,7 @@ async function submit(artifact?: ImageArtifact, prior?: DeploymentRecord) {
           <el-table-column prop="imageTag" label="标签" min-width="120" />
           <el-table-column prop="imageDigest" label="Digest" show-overflow-tooltip min-width="190" />
           <el-table-column prop="pipelineRunId" label="来源构建" width="200" />
-          <el-table-column v-if="auth.user?.role === 'ADMIN'" label="操作" width="100">
+          <el-table-column v-if="canRequest" label="操作" width="100">
             <template #default="{row}"><el-button link type="primary" :disabled="busy || !ready" @click="submit(row)">部署</el-button></template>
           </el-table-column>
         </el-table>
@@ -173,7 +182,7 @@ async function submit(artifact?: ImageArtifact, prior?: DeploymentRecord) {
         <el-table-column v-if="!cd" label="操作" width="120" fixed="right">
           <template #default="{row}"><el-button type="primary" link @click="selected=row">详情与日志</el-button></template>
         </el-table-column>
-        <el-table-column v-if="cd && auth.user?.role === 'ADMIN'" label="操作" width="130">
+        <el-table-column v-if="cd && canRequest" label="操作" width="130">
           <template #default="{row}"><el-button v-if="row.status === 'SUCCESS'" link type="primary"
             :disabled="busy || !ready || !image(row.imageArtifactId) || row.helmReleaseName !== policy?.helmReleaseName"
             @click="submit(image(row.imageArtifactId),row)">回滚到此版本</el-button></template>

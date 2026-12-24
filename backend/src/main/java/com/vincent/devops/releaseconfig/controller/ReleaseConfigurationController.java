@@ -19,7 +19,13 @@ import org.springframework.web.bind.annotation.RestController;
 public class ReleaseConfigurationController {
     private final ReleaseConfigurationService service;
 
-    public ReleaseConfigurationController(ReleaseConfigurationService service) {
+    private final org.springframework.jdbc.core.JdbcTemplate db;
+    private final tools.jackson.databind.json.JsonMapper json;
+
+    public ReleaseConfigurationController(ReleaseConfigurationService service, org.springframework.jdbc.core.JdbcTemplate db,
+                                          tools.jackson.databind.json.JsonMapper json) {
+        this.db = db;
+        this.json = json;
         this.service = service;
     }
 
@@ -29,10 +35,29 @@ public class ReleaseConfigurationController {
         return ApiResponse.ok(service.get(projectId, serviceId));
     }
 
+    @org.springframework.transaction.annotation.Transactional
     @PutMapping
     @PreAuthorize("@projectAccessService.canManageRelease(authentication, #projectId)")
     public ApiResponse<ReleaseConfigurationResponse> update(@PathVariable Long projectId, @PathVariable Long serviceId,
                                                             @Valid @RequestBody UpdateReleaseConfigurationRequest request) {
-        return ApiResponse.ok(service.update(projectId, serviceId, request));
+        var before = auditSnapshot(service.get(projectId, serviceId));
+        var updated = service.update(projectId, serviceId, request);
+        var auth = org.springframework.security.core.context.SecurityContextHolder.getContext().getAuthentication();
+        db.update("""
+                INSERT INTO release_audit(project_id,service_id,target_id,actor,action,outcome,before_config,after_config)
+                VALUES (?,?,?,?,'CONFIG','修改发布配置',?::jsonb,?::jsonb)
+                """,projectId,serviceId,serviceId,com.vincent.devops.releaseexecution.ReleaseReview.user(auth).username(),
+                before,auditSnapshot(updated));
+        return ApiResponse.ok(updated);
+    }
+
+    private String auditSnapshot(ReleaseConfigurationResponse config) {
+        var node = json.valueToTree(config).deepCopy();
+        if (node instanceof tools.jackson.databind.node.ObjectNode object) {
+            object.remove("credentialReference");
+            object.remove("buildCommand");
+            object.remove("cloneUrl");
+        }
+        return json.writeValueAsString(node);
     }
 }

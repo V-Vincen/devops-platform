@@ -1,7 +1,7 @@
 package com.vincent.devops.integration.jenkins;
 
 import com.vincent.devops.releaseexecution.dto.UpdateDeploymentStatusRequest;
-import com.vincent.devops.releaseexecution.event.PromotionCreated;
+import com.vincent.devops.releaseexecution.event.PromotionReady;
 import com.vincent.devops.releaseexecution.service.ReleaseExecutionService;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
@@ -28,8 +28,12 @@ public class PromotionListener {
 
     @TransactionalEventListener
     @Transactional(propagation = Propagation.REQUIRES_NEW)
-    public void dispatch(PromotionCreated event) {
-        if (!enabled || !dispatcher.isEnabled() || job.isBlank()) return;
+    public void dispatch(PromotionReady event) {
+        if (!enabled || !dispatcher.isEnabled() || job.isBlank()) {
+            service.updateDeploymentStatus(event.projectId(), event.serviceId(), event.deploymentId(),
+                    new UpdateDeploymentStatusRequest("CANCELED", null, "未启用 Jenkins 发布或未配置独立发布任务"));
+            return;
+        }
         try {
             if (job.equals(dispatcher.jobName())) throw new IllegalStateException("发布 Job 必须独立");
             dispatcher.dispatch(job, event.parameters());

@@ -210,7 +210,9 @@ public class ReleaseExecutionServiceImpl implements ReleaseExecutionService {
         if (updated != 1) {
             throw new IllegalArgumentException("镜像状态已被其他请求更新，请刷新后重试");
         }
-        return getImageArtifact(projectId, serviceId, imageArtifactId);
+        var result = getImageArtifact(projectId, serviceId, imageArtifactId);
+        if ("PUBLISHED".equals(target)) eventPublisher.publishEvent(result);
+        return result;
     }
 
     @Override

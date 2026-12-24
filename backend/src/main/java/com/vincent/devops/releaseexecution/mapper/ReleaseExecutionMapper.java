@@ -256,7 +256,7 @@ public interface ReleaseExecutionMapper {
                    deployed_at = COALESCE(#{deployedAt}, deployed_at), finished_at = COALESCE(#{finishedAt}, finished_at),
                    failure_summary = #{failureSummary}, updated_at = #{updatedAt}
              WHERE project_id = #{projectId} AND service_id = #{serviceId} AND id = #{id}
-               AND status = #{currentStatus}
+               AND status = #{currentStatus} AND (review_state IS NULL OR review_state IN ('APPROVED','EXEMPT'))
             """)
     int updateDeploymentStatus(@Param("projectId") Long projectId, @Param("serviceId") Long serviceId,
                                @Param("id") Long id, @Param("status") String status,

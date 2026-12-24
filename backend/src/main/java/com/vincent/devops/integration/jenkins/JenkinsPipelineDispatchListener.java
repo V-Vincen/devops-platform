@@ -23,7 +23,6 @@ import java.util.Map;
  */
 @Component
 public class JenkinsPipelineDispatchListener {
-    private final boolean deploymentEnabled;
     private final JenkinsBuildDispatcher dispatcher;
     private final ReleaseExecutionService releaseExecutionService;
     private final ReleaseConfigurationService releaseConfigurationService;
@@ -32,9 +31,7 @@ public class JenkinsPipelineDispatchListener {
     public JenkinsPipelineDispatchListener(JenkinsBuildDispatcher dispatcher,
                                            ReleaseExecutionService releaseExecutionService,
                                            ReleaseConfigurationService releaseConfigurationService,
-                                           EnvironmentService environmentService,
-            @org.springframework.beans.factory.annotation.Value("${devops.integration.jenkins.deployment-enabled:false}") boolean deploymentEnabled) {
-        this.deploymentEnabled = deploymentEnabled;
+                                           EnvironmentService environmentService) {
         this.dispatcher = dispatcher;
         this.releaseExecutionService = releaseExecutionService;
         this.releaseConfigurationService = releaseConfigurationService;
@@ -90,20 +87,7 @@ public class JenkinsPipelineDispatchListener {
             parameters.put("K8S_NAMESPACE", environment.getNamespace());
         }
         parameters.put("DEPLOY_ENABLED", "false");
-        if (!"WEBHOOK".equals(run.triggerType()) || !deploymentEnabled || !"ACTIVE".equals(environment.getStatus())) {
-            return parameters;
-        }
-        configuration.environmentPolicies().stream()
-                .filter(p -> event.environmentId().toString().equals(p.environmentId()))
-                .filter(p -> "ACTIVE".equals(p.status()) && "AUTO_BUILD_AUTO_DEPLOY".equals(p.releasePolicy()))
-                .filter(p -> p.helmChartPath() != null && p.helmReleaseName() != null)
-                .filter(p -> parameters.containsKey("K8S_NAMESPACE"))
-                .findFirst().ifPresent(p -> {
-                    parameters.put("HELM_CHART_PATH", p.helmChartPath());
-                    parameters.put("HELM_RELEASE_NAME", p.helmReleaseName());
-                    parameters.put("APPROVAL_REQUIRED", Boolean.toString(p.approvalRequired()));
-                    parameters.put("DEPLOY_ENABLED", "true");
-                });
+        // V11 发布在制品登记后单独申请，构建 Job 不再直接部署。
         return parameters;
     }
 

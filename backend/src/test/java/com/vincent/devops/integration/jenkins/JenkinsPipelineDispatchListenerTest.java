@@ -39,9 +39,9 @@ class JenkinsPipelineDispatchListenerTest {
     private EnvironmentService environmentService;
 
     @Test
-    void dispatchesApprovedPolicyOnlyWhenDeploymentIsEnabled() {
+    void webhookBuildCannotBypassReview() {
         var listener = new JenkinsPipelineDispatchListener(dispatcher, releaseExecutionService,
-                releaseConfigurationService, environmentService, true);
+                releaseConfigurationService, environmentService);
         when(dispatcher.isEnabled()).thenReturn(true);
         when(releaseExecutionService.getPipelineRun(1L, 2L, 4L)).thenReturn(pipelineRun());
         when(releaseConfigurationService.get(1L, 2L)).thenReturn(configuration());
@@ -50,10 +50,8 @@ class JenkinsPipelineDispatchListenerTest {
         listener.onPipelineRunCreated(new PipelineRunCreatedEvent(1L, 2L, 3L, 4L));
         var parameters = stringMapCaptor();
         verify(dispatcher).dispatch(parameters.capture());
-        assertEquals("true", parameters.getValue().get("DEPLOY_ENABLED"));
-        assertEquals("true", parameters.getValue().get("APPROVAL_REQUIRED"));
-        assertEquals("deploy/chart", parameters.getValue().get("HELM_CHART_PATH"));
-        assertEquals("demo-test", parameters.getValue().get("HELM_RELEASE_NAME"));
+        assertEquals("false", parameters.getValue().get("DEPLOY_ENABLED"));
+        assertFalse(parameters.getValue().containsKey("HELM_RELEASE_NAME"));
     }
 
     @Test
@@ -125,7 +123,7 @@ class JenkinsPipelineDispatchListenerTest {
     }
 
     private JenkinsPipelineDispatchListener listener() {
-        return new JenkinsPipelineDispatchListener(dispatcher, releaseExecutionService, releaseConfigurationService, environmentService, false);
+        return new JenkinsPipelineDispatchListener(dispatcher, releaseExecutionService, releaseConfigurationService, environmentService);
     }
 
     @SuppressWarnings({"rawtypes", "unchecked"})

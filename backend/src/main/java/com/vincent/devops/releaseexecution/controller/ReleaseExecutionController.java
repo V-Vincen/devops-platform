@@ -3,6 +3,8 @@ package com.vincent.devops.releaseexecution.controller;
 import com.vincent.devops.releaseexecution.dto.PromotionRequest;
 import com.vincent.devops.common.ApiResponse;
 import com.vincent.devops.releaseexecution.ReleaseJournal;
+import com.vincent.devops.releaseexecution.ReleaseReview;
+import org.springframework.security.core.Authentication;
 import com.vincent.devops.releaseexecution.dto.CreateDeploymentRequest;
 import com.vincent.devops.releaseexecution.dto.CreateImageArtifactRequest;
 import com.vincent.devops.releaseexecution.dto.CreatePipelineRunRequest;
@@ -32,8 +34,10 @@ import java.util.List;
 public class ReleaseExecutionController {
     private final ReleaseExecutionService service;
     private final ReleaseJournal journal;
+    private final ReleaseReview review;
 
-    public ReleaseExecutionController(ReleaseExecutionService service, ReleaseJournal journal) {
+    public ReleaseExecutionController(ReleaseExecutionService service, ReleaseJournal journal, ReleaseReview review) {
+        this.review = review;
         this.journal = journal;
         this.service = service;
     }
@@ -124,10 +128,13 @@ public class ReleaseExecutionController {
 
     @org.springframework.transaction.annotation.Transactional
     @PostMapping("/promotions")
-    @PreAuthorize("@projectAccessService.canManageRelease(authentication, #projectId)")
+    @PreAuthorize("@projectAccessService.canRead(authentication, #projectId)")
     public ApiResponse<String> promote(@PathVariable Long projectId, @PathVariable Long serviceId,
-                                       @Valid @RequestBody PromotionRequest request, java.security.Principal principal) {
-        var id = service.promote(projectId, serviceId, request, principal == null ? "local" : principal.getName());
+                                       @Valid @RequestBody PromotionRequest request, Authentication principal) {
+        if (!review.allowed(principal,projectId,request.environmentId(),false)) {
+            throw new org.springframework.security.access.AccessDeniedException("无目标环境发布权限");
+        }
+        var id = service.promote(projectId, serviceId, request, ReleaseReview.user(principal).username());
         journal.record(projectId, serviceId, Long.valueOf(id), request.previousDeploymentId() == null ? "DEPLOY" : "ROLLBACK", "已登记");
         return ApiResponse.ok(id);
     }

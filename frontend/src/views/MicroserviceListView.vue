@@ -720,7 +720,7 @@ watch(() => route.fullPath, async () => {
           <el-form-item :label="`${policy.environmentName}（${policy.environmentCode}）`"><el-select v-model="policy.releasePolicy" class="form-control"><el-option label="仅手动发布" value="MANUAL_ONLY" /><el-option label="自动构建，手动部署" value="AUTO_BUILD_MANUAL_DEPLOY" /><el-option label="自动构建并部署" value="AUTO_BUILD_AUTO_DEPLOY" /></el-select></el-form-item>
           <el-form-item label="Helm Chart"><el-input v-model="policy.helmChartPath" maxlength="500" placeholder="仓库相对路径，如 deploy/chart" /></el-form-item>
           <el-form-item label="Release 名称"><el-input v-model="policy.helmReleaseName" maxlength="53" placeholder="如 orders-test" /></el-form-item>
-          <el-form-item label="Jenkins 审批"><el-switch v-model="policy.approvalRequired" active-text="需要" inactive-text="不需要" /></el-form-item>
+          <el-form-item label="平台审批"><el-switch v-model="policy.approvalRequired" active-text="需要" inactive-text="不需要" /></el-form-item>
         </div>
       </el-form>
       <template #footer><el-button @click="releaseVisible = false">取消</el-button><el-button type="primary" v-if="auth.user?.role === 'ADMIN'" :loading="releaseSubmitting" @click="submitReleaseConfiguration">保存</el-button></template>
