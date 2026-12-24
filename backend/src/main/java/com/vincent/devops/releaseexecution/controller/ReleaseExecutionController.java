@@ -2,6 +2,7 @@ package com.vincent.devops.releaseexecution.controller;
 
 import com.vincent.devops.releaseexecution.dto.PromotionRequest;
 import com.vincent.devops.common.ApiResponse;
+import com.vincent.devops.releaseexecution.ReleaseJournal;
 import com.vincent.devops.releaseexecution.dto.CreateDeploymentRequest;
 import com.vincent.devops.releaseexecution.dto.CreateImageArtifactRequest;
 import com.vincent.devops.releaseexecution.dto.CreatePipelineRunRequest;
@@ -30,19 +31,24 @@ import java.util.List;
 @RequestMapping("/api/v1/projects/{projectId}/services/{serviceId}/release-executions")
 public class ReleaseExecutionController {
     private final ReleaseExecutionService service;
+    private final ReleaseJournal journal;
 
-    public ReleaseExecutionController(ReleaseExecutionService service) {
+    public ReleaseExecutionController(ReleaseExecutionService service, ReleaseJournal journal) {
+        this.journal = journal;
         this.service = service;
     }
 
+    @org.springframework.transaction.annotation.Transactional
     @PostMapping("/pipeline-runs")
     @PreAuthorize("@projectAccessService.canManageRelease(authentication, #projectId)")
     public ApiResponse<PipelineRunResponse> createPipelineRun(@PathVariable Long projectId, @PathVariable Long serviceId,
                                                                @Valid @RequestBody CreatePipelineRunRequest request) {
-        if ("WEBHOOK".equals(request.triggerType()) || request.externalEventId() != null) {
-            throw new IllegalArgumentException("外部事件只能通过验签入口创建");
+        if (!"MANUAL".equals(request.triggerType()) || request.externalEventId() != null) {
+            throw new IllegalArgumentException("请通过对应入口重试或提交外部事件");
         }
-        return ApiResponse.ok(service.createPipelineRun(projectId, serviceId, request));
+        var run = service.createPipelineRun(projectId, serviceId, request);
+        journal.record(projectId, serviceId, Long.valueOf(run.id()), "BUILD", "已提交");
+        return ApiResponse.ok(run);
     }
 
     @GetMapping("/pipeline-runs")
@@ -116,10 +122,13 @@ public class ReleaseExecutionController {
         return ApiResponse.ok(service.updateDeploymentStatus(projectId, serviceId, deploymentId, request));
     }
 
+    @org.springframework.transaction.annotation.Transactional
     @PostMapping("/promotions")
     @PreAuthorize("@projectAccessService.canManageRelease(authentication, #projectId)")
     public ApiResponse<String> promote(@PathVariable Long projectId, @PathVariable Long serviceId,
                                        @Valid @RequestBody PromotionRequest request, java.security.Principal principal) {
-        return ApiResponse.ok(service.promote(projectId, serviceId, request, principal == null ? "local" : principal.getName()));
+        var id = service.promote(projectId, serviceId, request, principal == null ? "local" : principal.getName());
+        journal.record(projectId, serviceId, Long.valueOf(id), request.previousDeploymentId() == null ? "DEPLOY" : "ROLLBACK", "已登记");
+        return ApiResponse.ok(id);
     }
 }

@@ -279,7 +279,13 @@ GitHub/Gitee 访问令牌、私钥和 Webhook 密钥只能保存为受保护凭�
 
 一次构建可对应多条制品记录，同一摘要允许在不同构建复用。独立发布入口为服务下的 `release-executions/promotions`。客户端提交 requestKey、imageArtifactId、environmentId 和可选的 previousDeploymentId。平台验证项目、服务、环境策略和制品归属，并保存申请人、命名空间、Chart、Release。每次新操作生成一个 UUID，网络重试沿用原 UUID。
 
-独立发布必须由管理员发起。专用 Jenkins Job 按摘要发布，签名回调关联 deploymentId 和 pipelineRunId，不改写原构建。回滚选择同一环境及 Release 下的成功制品版本。历史 Chart 快照、丢失回调的自动对账和跨环境并行自动发布尚未实现。
+独立发布必须由管理员发起。专用 Jenkins Job 按摘要发布，签名回调关联 deploymentId 和 pipelineRunId，不改写原构建。回滚选择同一环境及 Release 下的成功制品版本。历史 Chart 快照、丢失的制品及部署回调自动补偿和跨环境并行自动发布尚未实现。
+
+### V10 构建运维
+
+管理员可按服务核对、停止及重试构建。项目成员可读构建详情。服务端仅连接受信配置中的 Jenkins，验证任务参数与运行 ID 一致。重试创建新记录，通过 retry_of 关联来源，并以部分唯一索引限制同一来源的并发重试。签名回调优先，定时轮询补充构建状态，连接错误不改变终态。Jenkins 模板执行超时控制，平台对超过 90 分钟的活动构建提示人工核对。
+
+release_audit 保存操作账号、动作、目标、结果和时间。webhook_receipt 记录每次请求的投递标识和处理结果，未通过校验的请求不关联项目，不保存请求正文和签名。管理员可查询全平台事件。日志按需代理，不在平台数据库持久化。边界及验收见 [Jenkins 说明](../infra/jenkins/README.md)。
 
 ## 6. 本期范围
 

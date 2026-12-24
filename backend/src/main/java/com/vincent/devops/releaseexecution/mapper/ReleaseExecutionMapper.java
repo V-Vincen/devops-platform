@@ -93,7 +93,7 @@ public interface ReleaseExecutionMapper {
                SET status = #{status}, jenkins_job_name = COALESCE(#{jenkinsJobName}, jenkins_job_name),
                    jenkins_build_number = COALESCE(#{jenkinsBuildNumber}, jenkins_build_number),
                    jenkins_build_url = COALESCE(#{jenkinsBuildUrl}, jenkins_build_url),
-                   started_at = COALESCE(#{startedAt}, started_at),
+                   started_at = COALESCE(started_at, #{startedAt}),
                    finished_at = COALESCE(#{finishedAt}, finished_at), failure_summary = #{failureSummary},
                    updated_at = #{updatedAt}
              WHERE project_id = #{projectId} AND service_id = #{serviceId} AND id = #{id}

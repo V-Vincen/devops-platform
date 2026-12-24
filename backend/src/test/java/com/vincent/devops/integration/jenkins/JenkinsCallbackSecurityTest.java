@@ -93,6 +93,8 @@ class JenkinsCallbackSecurityTest {
         mvc.perform(post(url).header("X-GitHub-Event", "push").header("X-GitHub-Delivery", "test")
                 .contentType("application/json").content(body)).andExpect(status().isBadRequest());
         verifyNoInteractions(processor);
+        when(processor.process(any())).thenReturn(new com.vincent.devops.integration.github.GitHubWebhookProcessResult(
+                "test", java.util.List.of(), "IGNORED"));
         Mac mac = Mac.getInstance("HmacSHA256");
         mac.init(new SecretKeySpec(SECRET.getBytes(StandardCharsets.UTF_8), "HmacSHA256"));
         String signature = "sha256=" + HexFormat.of().formatHex(mac.doFinal(body.getBytes(StandardCharsets.UTF_8)));
@@ -109,7 +111,8 @@ class JenkinsCallbackSecurityTest {
     static class TestConfiguration {
         @Bean GitHubWebhookProcessor processor() { return mock(GitHubWebhookProcessor.class); }
         @Bean GitHubWebhookController github(GitHubWebhookProcessor processor, JsonMapper mapper) {
-            return new GitHubWebhookController(new GitHubWebhookVerifier(mapper), processor, SECRET);
+            return new GitHubWebhookController(new GitHubWebhookVerifier(mapper), processor, SECRET,
+                    mock(com.vincent.devops.releaseexecution.ReleaseJournal.class));
         }
         @Bean AuthTokenStore tokenStore() { return mock(AuthTokenStore.class); }
         @Bean ReleaseExecutionService service() { return mock(ReleaseExecutionService.class); }

@@ -44,6 +44,7 @@ pipeline {
         buildDiscarder(logRotator(numToKeepStr: '30'))
         timestamps()
         disableConcurrentBuilds()
+        timeout(time: 90, unit: 'MINUTES')
     }
 
     parameters {

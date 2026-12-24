@@ -42,6 +42,7 @@ public class JenkinsPipelineDispatchListener {
     }
 
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
+    @org.springframework.transaction.annotation.Transactional(propagation = org.springframework.transaction.annotation.Propagation.REQUIRES_NEW)
     public void onPipelineRunCreated(PipelineRunCreatedEvent event) {
         if (!dispatcher.isEnabled()) {
             return;

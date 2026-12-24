@@ -95,3 +95,29 @@ export async function promote(projectId: string, serviceId: string, environmentI
     environmentId, imageArtifactId, requestKey, previousDeploymentId,
   })
 }
+
+export interface RunDetails {
+  run: PipelineRun
+  parent?: string
+  seconds: number
+  checked?: string
+  note?: string
+  cancellation?: string
+  overdue: boolean
+}
+export interface ConsoleData { text: string; stages: string }
+
+export async function runInfo<T>(run: PipelineRun, section: 'details' | 'console') {
+  const path = executionPath(run.projectId, run.serviceId) + '/pipeline-runs/' + run.id
+  return (await http.get<ApiResponse<T>>(path + '/' + section)).data.data!
+}
+
+export async function runAction(run: PipelineRun, action: 'retry' | 'cancel' | 'sync') {
+  const path = executionPath(run.projectId, run.serviceId) + '/pipeline-runs/' + run.id
+  return (await http.post<ApiResponse<string | PipelineRun>>(path + '/' + action)).data.data!
+}
+
+export async function events(p: string, s: string, webhook: boolean) {
+  const url = webhook ? '/api/v1/integrations/github/receipts' : executionPath(p, s) + '/audit'
+  return (await http.get<ApiResponse<Record<string, string>[]>>(url)).data.data!
+}

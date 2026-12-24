@@ -21,7 +21,7 @@ def reportPromotion(String state) {
 
 pipeline {
     agent { label 'devops-build' }
-    options { disableConcurrentBuilds(); skipDefaultCheckout() }
+    options { disableConcurrentBuilds(); skipDefaultCheckout(); timeout(time: 60, unit: 'MINUTES') }
     parameters {
         string(name: 'PROJECT_ID')
         string(name: 'SERVICE_ID')

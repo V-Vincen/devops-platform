@@ -87,4 +87,32 @@ public final class JenkinsHttpClient implements JenkinsGateway {
             throw new IllegalArgumentException("Jenkins 构建参数不能包含 Token、密码或凭据字段");
         }
     }
+
+    String operation(String path, boolean post) {
+        var uri = URI.create(baseUri + path);
+        String basic = Base64.getEncoder().encodeToString((username + ":" + apiToken).getBytes(StandardCharsets.UTF_8));
+        var request = HttpRequest.newBuilder(uri).timeout(requestTimeout).header("Authorization", "Basic " + basic);
+        if (post) request.POST(HttpRequest.BodyPublishers.noBody());
+        try {
+            var response = httpClient.send(request.build(), HttpResponse.BodyHandlers.ofInputStream());
+            try (var in = response.body()) {
+                int code = response.statusCode();
+                if (code / 100 != 2 && !(post && (code == 302 || code == 303))) {
+                    throw new IllegalArgumentException("Jenkins 请求未成功，HTTP " + code);
+                }
+                if (post) return "";
+                boolean log = path.endsWith("/consoleText");
+                int limit = log ? 262144 : 1048576;
+                byte[] bytes = in.readNBytes(limit + 1);
+                if (!log && bytes.length > limit) throw new IllegalArgumentException("任务信息过大");
+                String value = new String(bytes, 0, Math.min(bytes.length, limit), StandardCharsets.UTF_8);
+                return bytes.length > limit ? value + "\n[日志截断，完整记录请查看 Jenkins]" : value;
+            }
+        } catch (InterruptedException ex) {
+            Thread.currentThread().interrupt();
+            throw new IllegalArgumentException("Jenkins 请求已中断");
+        } catch (IOException ex) {
+            throw new IllegalArgumentException("无法连接 Jenkins，请稍后重试");
+        }
+    }
 }

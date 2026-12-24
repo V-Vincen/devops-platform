@@ -16,7 +16,7 @@ public class JenkinsIntegrationConfiguration {
 
     @Bean
     @ConditionalOnProperty(name = "devops.integration.jenkins.enabled", havingValue = "true")
-    JenkinsGateway jenkinsGateway(JenkinsIntegrationProperties properties) {
+    JenkinsHttpClient jenkinsGateway(JenkinsIntegrationProperties properties) {
         String baseUrl = required(properties.baseUrl(), "devops.integration.jenkins.base-url");
         String username = required(properties.username(), "devops.integration.jenkins.username");
         String apiToken = required(properties.apiToken(), "devops.integration.jenkins.api-token");
