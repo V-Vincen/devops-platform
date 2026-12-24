@@ -27,7 +27,7 @@ class JenkinsCallbackControllerTest {
     void shouldRecordDeploymentAfterPublishingImage() {
         JenkinsCallbackEvent event = new JenkinsCallbackEvent(1L, 2L, 3L, "SUCCESS", "job", 4L,
                 "http://jenkins/4", null, "nexus.local/demo", "abc123",
-                "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "SUCCESS", "demo", 1);
+                "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "SUCCESS", "demo", 1, null);
         when(verifier.verifyAndParse("signature", "payload", "secret")).thenReturn(event);
         when(releaseExecutionService.createImageArtifact(eq(1L), eq(2L), eq(3L), any()))
                 .thenReturn(new ImageArtifactResponse("5", "1", "2", "3", "nexus.local/demo", "abc123",

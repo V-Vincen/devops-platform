@@ -62,4 +62,16 @@ class JenkinsCallbackVerifierTest {
         mac.init(new SecretKeySpec(secret.getBytes(StandardCharsets.UTF_8), "HmacSHA256"));
         return "sha256=" + HexFormat.of().formatHex(mac.doFinal(payload.getBytes(StandardCharsets.UTF_8)));
     }
+
+    @Test
+    void promotionRequiresPositiveDeploymentIdAndRevisionOnSuccess() throws Exception {
+        var verifier = new JenkinsCallbackVerifier(new JsonMapper());
+        String payload = """
+                {"projectId":1,"serviceId":2,"pipelineRunId":3,"status":"SUCCESS","deploymentId":5,"helmRevision":2}
+                """;
+        assertEquals(5L, verifier.verifyAndParse(sign(payload, "key"), payload, "key").deploymentId());
+        for (String invalid : java.util.List.of(payload.replace(":5", ":0"), payload.replace(":2}", ":0}"))) {
+            assertThrows(IllegalArgumentException.class, () -> verifier.verifyAndParse(sign(invalid, "key"), invalid, "key"));
+        }
+    }
 }

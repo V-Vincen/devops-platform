@@ -340,3 +340,12 @@ Job 保留最近 `30` 次构建记录。回滚前不删除镜像、Maven 制品�
 流水线默认在获取 kubeconfig 前等待审批，30 分钟超时。仅当受信任的 Jenkins 环境显式设置 `ALLOW_UNATTENDED_DEPLOY=true` 且策略关闭审批时才跳过。拒绝或超时会取消任务，审批历史保存在 Jenkins。关闭总开关可停止平台派发新的部署，已排队和运行中的任务须在 Jenkins 单独处理。
 
 验收时先验证构建默认不部署，再分别测试拒绝、批准、超时、重复签名回调和失败后回滚。核对镜像摘要、Helm revision、Pod 就绪和业务健康检查。平台登记 ROLLBACK 记录不会自行执行 helm rollback。
+
+## V9 独立发布任务的本地验收
+
+1. 备份数据库和 Jenkins 配置，在测试库升级到 V9。保留原构建 Job，另建使用受信任平台仓库 `infra/jenkins/Jenkinsfile.promotion` 的 Pipeline Job。禁止普通用户手工传参、修改或重放任务。先检查参数定义已加载。
+2. 给新 Job 配置受信任的环境变量 `DEVOPS_JENKINS_CALLBACK_URL`，与平台的完整签名回调地址一致。沿用回调凭据和最小权限的测试集群凭据。Agent 需要 git、Helm、realpath、curl、openssl。确认审批组和集群能访问的镜像仓库地址。模板使用制品原仓库地址，推拉域名不同的环境应先配置可信的仓库映射。
+3. 平台通过 `JENKINS_PROMOTION_JOB` 指定新 Job，必须不同于 `JENKINS_JOB_NAME`。云端两个开关均保持关闭。仅在本机确认测试命名空间、凭据和两个模板后，开启 `DEVOPS_JENKINS_ENABLED` 与 `DEVOPS_JENKINS_DEPLOYMENT_ENABLED`。开关关闭或发布 Job 为空时，只登记等待记录，后续打开开关不会自动补发。
+4. 在持续集成页选择 Maven 服务和分支，手动构建应只产生制品。持续部署页将同一摘要先后发布到两个测试环境。独立任务始终要求 Jenkins 审批。分别验证拒绝、超时与批准，确认没有再次构建，核对 Pod 的 imageID、命名空间、Release 和健康接口。
+5. 在发布历史选中成功版本回滚。该操作以当前默认分支 Chart 重新发布旧镜像摘要，不恢复历史 Chart 和 values。先确认 Chart 的 image.tag 支持 tag@digest。核对新 revision 和历史镜像摘要，回调仅更新对应发布任务。审批取消应显示 CANCELED。若派发超时或回调丢失，先核对队列、集群和 Helm 历史，再决定是否重试。
+6. 如需停止派发，关闭部署开关并核对已排队任务。V9 放宽了跨构建的摘要唯一性，若需退回 V8，请在停写后恢复升级前备份，不能直接重新创建原唯一索引。

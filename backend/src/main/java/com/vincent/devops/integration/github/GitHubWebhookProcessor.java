@@ -32,18 +32,17 @@ public class GitHubWebhookProcessor {
 
     public GitHubWebhookProcessResult process(GitHubWebhookEvent event) {
         List<WebhookReleaseTarget> targets = releaseConfigurationMapper.selectWebhookTargets("GITHUB", event.repositoryKey());
-        Map<String, WebhookReleaseTarget> oneTargetPerRepository = new LinkedHashMap<>();
+        // 先匹配服务，再按服务选择一个构建来源。其他环境复用同一制品。
+        Map<String, WebhookReleaseTarget> matched = new LinkedHashMap<>();
         for (WebhookReleaseTarget target : targets) {
-            // V7 将一次构建记录绑定一个环境且按仓库事件去重；同一仓库先创建一条构建记录，部署阶段再选择环境。
-            oneTargetPerRepository.putIfAbsent(target.repositoryId(), target);
+            if (!"MANUAL_ONLY".equals(target.releasePolicy())
+                    && branchMatches(target.defaultBranch(), event.gitRef())
+                    && pathMatches(target, event.changedFiles())) {
+                matched.putIfAbsent(target.serviceId(), target);
+            }
         }
         List<String> runIds = new ArrayList<>();
-        for (WebhookReleaseTarget target : oneTargetPerRepository.values()) {
-            if ("MANUAL_ONLY".equals(target.releasePolicy())
-                    || !branchMatches(target.defaultBranch(), event.gitRef())
-                    || !pathMatches(target, event.changedFiles())) {
-                continue;
-            }
+        for (WebhookReleaseTarget target : matched.values()) {
             PipelineRunResponse run = releaseExecutionService.createPipelineRun(
                     parseId(target.projectId()), parseId(target.serviceId()),
                     new CreatePipelineRunRequest(parseId(target.environmentId()), "WEBHOOK", event.deliveryId(),

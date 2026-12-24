@@ -111,6 +111,8 @@ public interface ReleaseConfigurationMapper {
               JOIN service_build_spec b ON b.repository_id = r.id AND b.deleted = FALSE AND b.status = 'ACTIVE'
               JOIN service_environment_policy p ON p.service_id = b.service_id AND p.project_id = b.project_id
                    AND p.deleted = FALSE AND p.status = 'ACTIVE'
+              JOIN environment e ON e.id = p.environment_id AND e.status = 'ACTIVE' AND e.deleted = FALSE
+              JOIN service s ON s.id = b.service_id AND s.status = 'ACTIVE' AND s.deleted = FALSE
              WHERE r.provider = #{provider} AND r.repository_key = #{repositoryKey}
                AND r.deleted = FALSE AND r.status = 'ACTIVE'
              ORDER BY b.service_id, p.environment_id

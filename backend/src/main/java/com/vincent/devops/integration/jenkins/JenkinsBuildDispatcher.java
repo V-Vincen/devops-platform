@@ -34,6 +34,13 @@ public class JenkinsBuildDispatcher {
     }
 
     public JenkinsBuildTriggerResult dispatch(Map<String, String> parameters) {
+        return dispatch(validatedJobName(), parameters);
+    }
+
+    JenkinsBuildTriggerResult dispatch(String job, Map<String, String> parameters) {
+        if (job == null || !job.matches("[A-Za-z0-9_. -]+(?:/[A-Za-z0-9_. -]+)*")) {
+            throw new IllegalStateException("Job 名称不合法");
+        }
         if (!enabled) {
             throw new IllegalStateException("Jenkins 集成未启用");
         }
@@ -41,7 +48,7 @@ public class JenkinsBuildDispatcher {
         if (gateway == null) {
             throw new IllegalStateException("Jenkins 集成已启用但客户端不可用");
         }
-        return gateway.triggerBuild(new JenkinsBuildRequest(validatedJobName(), withCallbackUrl(parameters)));
+        return gateway.triggerBuild(new JenkinsBuildRequest(job, withCallbackUrl(parameters)));
     }
 
     public String jobName() {

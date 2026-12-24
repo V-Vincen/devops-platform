@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { useAuthStore } from "../stores/auth"
+const auth = useAuthStore()
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import {
   Delete,
@@ -391,9 +393,9 @@ watch(
     <el-card shadow="never" class="table-card">
       <div class="table-toolbar">
         <div class="table-toolbar-actions">
-          <el-button size="small" class="action-button action-create" :icon="Plus" @click="createVisible = true">新增</el-button>
-          <el-button size="small" class="action-button action-edit" :icon="EditPen" :disabled="selectedRows.length !== 1" @click="openSelectedEdit">修改</el-button>
-          <el-button size="small" class="action-button action-delete" :icon="Delete" :loading="batchDeleting" :disabled="selectedRows.length === 0" @click="removeEnvironments()">删除</el-button>
+          <el-button v-if="auth.user?.role === 'ADMIN'" size="small" class="action-button action-create" :icon="Plus" @click="createVisible = true">新增</el-button>
+          <el-button v-if="auth.user?.role === 'ADMIN'" size="small" class="action-button action-edit" :icon="EditPen" :disabled="selectedRows.length !== 1" @click="openSelectedEdit">修改</el-button>
+          <el-button v-if="auth.user?.role === 'ADMIN'" size="small" class="action-button action-delete" :icon="Delete" :loading="batchDeleting" :disabled="selectedRows.length === 0" @click="removeEnvironments()">删除</el-button>
         </div>
       </div>
 
@@ -423,10 +425,10 @@ watch(
         <el-table-column label="操作" fixed="right" width="345" :resizable="false" class-name="operation-column">
           <template #default="{ row }">
             <el-button size="small" class="table-action-button action-detail" :icon="View" @click="openDetail(row)">详情</el-button>
-            <el-button size="small" class="table-action-button action-edit" :icon="EditPen" @click="openEdit(row)">修改</el-button>
+            <el-button v-if="auth.user?.role === 'ADMIN'" size="small" class="table-action-button action-edit" :icon="EditPen" @click="openEdit(row)">修改</el-button>
             <el-button size="small" class="table-action-button action-primary" :icon="Monitor" @click="openMicroservices(row)">微服务</el-button>
-            <el-button size="small" class="table-action-button" :class="row.status === 'ACTIVE' ? 'action-warning' : 'action-enable'" :icon="SwitchButton" :loading="actionLoadingId === row.id" @click="toggleStatus(row)">{{ row.status === 'ACTIVE' ? '停用' : '启用' }}</el-button>
-            <el-button size="small" class="table-action-button action-delete" :icon="Delete" :disabled="row.status === 'ACTIVE'" :loading="batchDeleting" @click="removeEnvironments([row])">删除</el-button>
+            <el-button v-if="auth.user?.role === 'ADMIN'" size="small" class="table-action-button" :class="row.status === 'ACTIVE' ? 'action-warning' : 'action-enable'" :icon="SwitchButton" :loading="actionLoadingId === row.id" @click="toggleStatus(row)">{{ row.status === 'ACTIVE' ? '停用' : '启用' }}</el-button>
+            <el-button v-if="auth.user?.role === 'ADMIN'" size="small" class="table-action-button action-delete" :icon="Delete" :disabled="row.status === 'ACTIVE'" :loading="batchDeleting" @click="removeEnvironments([row])">删除</el-button>
           </template>
         </el-table-column>
       </el-table>

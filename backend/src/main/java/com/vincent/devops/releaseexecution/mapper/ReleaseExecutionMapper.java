@@ -1,5 +1,6 @@
 package com.vincent.devops.releaseexecution.mapper;
 
+import com.vincent.devops.releaseexecution.dto.PromotionRequest;
 import com.vincent.devops.releaseexecution.dto.DeploymentRow;
 import com.vincent.devops.releaseexecution.dto.ImageArtifactRow;
 import com.vincent.devops.releaseexecution.dto.PipelineRunRow;
@@ -43,9 +44,9 @@ public interface ReleaseExecutionMapper {
                    started_at AS startedAt, finished_at AS finishedAt, failure_summary AS failureSummary,
                    created_at AS createdAt, updated_at AS updatedAt
               FROM pipeline_run
-             WHERE repository_id = #{repositoryId} AND external_event_id = #{externalEventId}
+             WHERE repository_id = #{repositoryId} AND service_id = #{serviceId} AND external_event_id = #{externalEventId}
             """)
-    PipelineRunRow selectPipelineRunByExternalEvent(@Param("repositoryId") Long repositoryId,
+    PipelineRunRow selectPipelineRunByExternalEvent(@Param("serviceId") Long serviceId, @Param("repositoryId") Long repositoryId,
                                                     @Param("externalEventId") String externalEventId);
 
     @Select("""
@@ -77,6 +78,8 @@ public interface ReleaseExecutionMapper {
             VALUES (#{id}, #{projectId}, #{serviceId}, #{environmentId}, #{repositoryId}, #{buildSpecId},
                     #{triggerType}, #{externalEventId}, #{gitRef}, #{commitSha}, 'PENDING',
                     CAST(#{parameterSnapshot} AS jsonb), #{queuedAt}, #{queuedAt}, #{queuedAt})
+            ON CONFLICT (repository_id, service_id, external_event_id)
+                WHERE external_event_id IS NOT NULL DO NOTHING
             """)
     int insertPipelineRun(@Param("id") Long id, @Param("projectId") Long projectId, @Param("serviceId") Long serviceId,
                           @Param("environmentId") Long environmentId, @Param("repositoryId") Long repositoryId,
@@ -133,9 +136,9 @@ public interface ReleaseExecutionMapper {
                    image_repository AS imageRepository, image_tag AS imageTag, image_digest AS imageDigest,
                    status, published_at AS publishedAt, created_at AS createdAt, updated_at AS updatedAt
               FROM image_artifact
-             WHERE image_repository = #{imageRepository} AND image_digest = #{imageDigest}
+             WHERE pipeline_run_id = #{pipelineRunId} AND image_repository = #{imageRepository} AND image_digest = #{imageDigest}
             """)
-    ImageArtifactRow selectImageArtifactByDigest(@Param("imageRepository") String imageRepository,
+    ImageArtifactRow selectImageArtifactByDigest(@Param("pipelineRunId") Long pipelineRunId, @Param("imageRepository") String imageRepository,
                                                  @Param("imageDigest") String imageDigest);
 
     @Select("""
@@ -215,7 +218,7 @@ public interface ReleaseExecutionMapper {
               FROM deployment_record
              WHERE project_id = #{projectId} AND service_id = #{serviceId}
                AND pipeline_run_id = #{pipelineRunId} AND image_artifact_id = #{imageArtifactId}
-               AND operation_type = #{operationType}
+               AND request_key IS NULL AND operation_type = #{operationType}
                <choose>
                  <when test="previousDeploymentId == null">
                    AND previous_deployment_id IS NULL
@@ -261,4 +264,32 @@ public interface ReleaseExecutionMapper {
                                @Param("helmRevision") Integer helmRevision, @Param("deployedAt") LocalDateTime deployedAt,
                                @Param("finishedAt") LocalDateTime finishedAt, @Param("failureSummary") String failureSummary,
                                @Param("updatedAt") LocalDateTime updatedAt);
+
+    @Insert("""
+            INSERT INTO deployment_record(id, project_id, service_id, environment_id, pipeline_run_id,
+                    image_artifact_id, previous_deployment_id, operation_type, status, helm_release_name,
+                    request_key, requested_by, target_namespace, chart_path, created_at, updated_at)
+            VALUES (#{id}, #{projectId}, #{serviceId}, #{r.environmentId}, #{runId}, #{r.imageArtifactId},
+                    #{r.previousDeploymentId}, #{operation}, 'PENDING', #{release}, CAST(#{r.requestKey} AS uuid),
+                    #{actor}, #{namespace}, #{chart}, now(), now())
+            ON CONFLICT (service_id, request_key) DO NOTHING
+            """)
+    int insertPromotion(@Param("id") Long id, @Param("projectId") Long projectId, @Param("serviceId") Long serviceId,
+                        @Param("runId") Long runId, @Param("r") PromotionRequest request, @Param("actor") String actor,
+                        @Param("namespace") String namespace, @Param("chart") String chart, @Param("release") String release,
+                        @Param("operation") String operation);
+
+    @Select("""
+            SELECT id FROM deployment_record WHERE project_id=#{projectId} AND service_id=#{serviceId}
+              AND request_key=CAST(#{r.requestKey} AS uuid) AND image_artifact_id=#{r.imageArtifactId}
+              AND environment_id=#{r.environmentId} AND previous_deployment_id IS NOT DISTINCT FROM #{r.previousDeploymentId}
+            """)
+    Long matchPromotion(@Param("projectId") Long projectId, @Param("serviceId") Long serviceId, @Param("r") PromotionRequest request);
+
+    @Select("""
+            SELECT EXISTS (SELECT 1 FROM deployment_record WHERE project_id=#{projectId} AND service_id=#{serviceId}
+              AND pipeline_run_id=#{runId} AND id=#{id} AND request_key IS NOT NULL)
+            """)
+    boolean isPromotion(@Param("projectId") Long projectId, @Param("serviceId") Long serviceId,
+                        @Param("runId") Long runId, @Param("id") Long id);
 }

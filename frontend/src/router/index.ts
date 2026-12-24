@@ -3,6 +3,8 @@ import { createRouter, createWebHistory } from 'vue-router'
 const router = createRouter({
   history: createWebHistory(),
   routes: [
+    { path: "/pipelines", name: "pipelines", component: () => import("../views/DeliveryView.vue") },
+    { path: "/deployments", name: "deployments", component: () => import("../views/DeliveryView.vue") },
     {
       path: '/',
       redirect: '/dashboard',

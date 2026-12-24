@@ -75,7 +75,7 @@ public class JenkinsPipelineDispatchListener {
         if (configuration.credentialReference() != null && !configuration.credentialReference().isBlank()) {
             parameters.put("GIT_CREDENTIALS_ID", configuration.credentialReference());
         }
-        parameters.put("GIT_REF", run.gitRef());
+        parameters.put("GIT_REF", run.gitRef().startsWith("refs/") ? run.gitRef() : "refs/heads/" + run.gitRef());
         if (run.commitSha() != null && !run.commitSha().isBlank()) {
             parameters.put("COMMIT_SHA", run.commitSha());
         }
@@ -89,7 +89,7 @@ public class JenkinsPipelineDispatchListener {
             parameters.put("K8S_NAMESPACE", environment.getNamespace());
         }
         parameters.put("DEPLOY_ENABLED", "false");
-        if (!deploymentEnabled || !"ACTIVE".equals(environment.getStatus())) {
+        if (!"WEBHOOK".equals(run.triggerType()) || !deploymentEnabled || !"ACTIVE".equals(environment.getStatus())) {
             return parameters;
         }
         configuration.environmentPolicies().stream()

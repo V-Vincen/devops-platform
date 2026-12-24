@@ -1,0 +1,110 @@
+import groovy.json.JsonOutput
+
+// 独立的制品发布任务。仅允许平台服务账号触发，回调地址必须与受信任配置一致。
+def reportPromotion(String state) {
+    if (env.REPORT_READY != 'yes') return
+    writeFile file: '.promotion.json', text: JsonOutput.toJson([
+        projectId: params.PROJECT_ID.toLong(), serviceId: params.SERVICE_ID.toLong(),
+        pipelineRunId: params.PIPELINE_RUN_ID.toLong(), deploymentId: params.DEPLOYMENT_ID.toLong(),
+        status: state, helmRevision: state == 'SUCCESS' ? env.REVISION.toInteger() : null,
+        failureSummary: state == 'FAILED' ? "发布任务 #${env.BUILD_NUMBER} 失败" : null
+    ])
+    withCredentials([string(credentialsId: 'devops-jenkins-callback-secret', variable: 'CALLBACK_KEY')]) {
+        sh '''#!/bin/sh
+            set -eu
+            signature=$(openssl dgst -sha256 -hmac "$CALLBACK_KEY" .promotion.json | awk '{print $NF}')
+            curl -fsS --max-time 20 --retry 2 -H "X-DevOps-Signature: sha256=$signature" \
+              -H 'Content-Type: application/json' --data-binary @.promotion.json "$DEVOPS_JENKINS_CALLBACK_URL"
+        '''
+    }
+}
+
+pipeline {
+    agent { label 'devops-build' }
+    options { disableConcurrentBuilds(); skipDefaultCheckout() }
+    parameters {
+        string(name: 'PROJECT_ID')
+        string(name: 'SERVICE_ID')
+        string(name: 'PIPELINE_RUN_ID')
+        string(name: 'DEPLOYMENT_ID')
+        string(name: 'CALLBACK_URL')
+        string(name: 'REPOSITORY_URL')
+        string(name: 'GIT_REF')
+        string(name: 'GIT_CREDENTIALS_ID', defaultValue: '')
+        string(name: 'IMAGE_REPOSITORY')
+        string(name: 'IMAGE_TAG')
+        string(name: 'IMAGE_DIGEST')
+        string(name: 'K8S_NAMESPACE')
+        string(name: 'HELM_RELEASE_NAME')
+        string(name: 'HELM_CHART_PATH')
+    }
+    stages {
+        stage('Validate') {
+            steps {
+                deleteDir()
+                script {
+                    if (!env.DEVOPS_JENKINS_CALLBACK_URL || params.CALLBACK_URL != env.DEVOPS_JENKINS_CALLBACK_URL ||
+                        ![params.PROJECT_ID, params.SERVICE_ID, params.PIPELINE_RUN_ID, params.DEPLOYMENT_ID].every { it ==~ /[1-9][0-9]*/ }) {
+                        error('回调地址或发布标识不正确')
+                    }
+                    env.REPORT_READY = 'yes'
+                    reportPromotion('RUNNING')
+                    if (!(params.IMAGE_DIGEST ==~ /sha256:[0-9a-f]{64}/) ||
+                        !(params.IMAGE_TAG ==~ /[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}/) ||
+                        !(params.IMAGE_REPOSITORY ==~ /[A-Za-z0-9][A-Za-z0-9._:\/-]*/) ||
+                        !(params.HELM_RELEASE_NAME ==~ /[a-z0-9]([a-z0-9-]*[a-z0-9])?/) ||
+                        !(params.K8S_NAMESPACE ==~ /[a-z0-9]([a-z0-9-]*[a-z0-9])?/) ||
+                        !(params.HELM_CHART_PATH ==~ /[a-zA-Z0-9_][a-zA-Z0-9_.-]*(\/[a-zA-Z0-9_][a-zA-Z0-9_.-]*)*/) ||
+                        !(params.GIT_REF ==~ /refs\/heads\/[A-Za-z0-9._\/-]+/) ||
+                        !(params.REPOSITORY_URL ==~ /(https:\/\/|git@)[A-Za-z0-9._:\/-]+/)) {
+                        error('镜像、代码仓库或部署目标格式不正确')
+                    }
+                }
+            }
+        }
+        stage('Chart') {
+            steps {
+                dir('source') {
+                    checkout([$class: 'GitSCM', branches: [[name: params.GIT_REF]],
+                        userRemoteConfigs: [[url: params.REPOSITORY_URL, credentialsId: params.GIT_CREDENTIALS_ID ?: null]]])
+                    sh '''set -eu
+                        path=$(realpath "$HELM_CHART_PATH")
+                        case "$path" in "$PWD"/*) test -f "$path/Chart.yaml" ;; *) exit 1 ;; esac
+                        git rev-parse HEAD
+                    '''
+                }
+            }
+        }
+        stage('Approval') {
+            steps {
+                timeout(time: 30, unit: 'MINUTES') {
+                    input message: "确认向 ${params.K8S_NAMESPACE}/${params.HELM_RELEASE_NAME} 发布 ${params.IMAGE_REPOSITORY}@${params.IMAGE_DIGEST}？",
+                          submitter: 'release-approvers', ok: '批准'
+                }
+            }
+        }
+        stage('Release') {
+            steps {
+                withCredentials([file(credentialsId: 'k3s-kubeconfig', variable: 'KUBECONFIG')]) {
+                    sh '''set -eu
+                        export HELM_DRIVER=configmap
+                        helm upgrade --install "$HELM_RELEASE_NAME" "source/$HELM_CHART_PATH" \
+                          --namespace "$K8S_NAMESPACE" --set-string image.repository="$IMAGE_REPOSITORY" \
+                          --set-string image.tag="$IMAGE_TAG@$IMAGE_DIGEST" --wait --timeout 5m
+                        helm history "$HELM_RELEASE_NAME" --namespace "$K8S_NAMESPACE" --max 1 > history.txt
+                        awk 'NR==2 {print $1}' history.txt > revision.txt
+                    '''
+                }
+                script {
+                    env.REVISION = readFile('revision.txt').trim()
+                    if (!(env.REVISION ==~ /[1-9][0-9]*/)) error('无法确认 Helm 版本，请检查集群')
+                }
+            }
+        }
+    }
+    post {
+        success { script { reportPromotion('SUCCESS') } }
+        failure { script { reportPromotion('FAILED') } }
+        aborted { script { reportPromotion('CANCELED') } }
+    }
+}

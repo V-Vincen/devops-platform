@@ -1,5 +1,7 @@
 package com.vincent.devops.releaseexecution.service.impl;
 
+import com.vincent.devops.releaseexecution.event.PromotionCreated;
+import com.vincent.devops.releaseexecution.dto.PromotionRequest;
 import com.vincent.devops.common.ResourceNotFoundException;
 import com.vincent.devops.environment.domain.EnvironmentEntity;
 import com.vincent.devops.environment.service.EnvironmentService;
@@ -92,7 +94,7 @@ public class ReleaseExecutionServiceImpl implements ReleaseExecutionService {
         }
         String parameterSnapshot = validateParameterSnapshot(request.normalizedParameterSnapshot());
         if (externalEventId != null) {
-            PipelineRunRow existing = mapper.selectPipelineRunByExternalEvent(parseId(configuration.repositoryId()), externalEventId);
+            PipelineRunRow existing = mapper.selectPipelineRunByExternalEvent(serviceId, parseId(configuration.repositoryId()), externalEventId);
             if (existing != null) {
                 return toResponse(existing);
             }
@@ -100,17 +102,11 @@ public class ReleaseExecutionServiceImpl implements ReleaseExecutionService {
 
         LocalDateTime now = LocalDateTime.now();
         Long runId = IdWorker.getId();
-        try {
-            mapper.insertPipelineRun(runId, projectId, serviceId, environment.getId(), parseId(configuration.repositoryId()),
-                    parseId(configuration.buildSpecId()), triggerType, externalEventId, request.gitRef().trim(),
-                    request.normalizedCommitSha(), parameterSnapshot, now);
-        } catch (DuplicateKeyException exception) {
-            // 并发重试由唯一外部事件索引收敛为同一条记录，再读取已提交结果。
-            PipelineRunRow existing = mapper.selectPipelineRunByExternalEvent(parseId(configuration.repositoryId()), externalEventId);
-            if (existing != null) {
-                return toResponse(existing);
-            }
-            throw exception;
+        int inserted = mapper.insertPipelineRun(runId, projectId, serviceId, environment.getId(),
+                parseId(configuration.repositoryId()), parseId(configuration.buildSpecId()), triggerType,
+                externalEventId, request.gitRef().trim(), request.normalizedCommitSha(), parameterSnapshot, now);
+        if (inserted == 0 && externalEventId != null) {
+            return toResponse(mapper.selectPipelineRunByExternalEvent(serviceId, parseId(configuration.repositoryId()), externalEventId));
         }
         PipelineRunResponse response = getPipelineRun(projectId, serviceId, runId);
         eventPublisher.publishEvent(new PipelineRunCreatedEvent(projectId, serviceId, environment.getId(), runId));
@@ -178,7 +174,7 @@ public class ReleaseExecutionServiceImpl implements ReleaseExecutionService {
         if (!configuration.imageRepository().equals(request.imageRepository().trim())) {
             throw new IllegalArgumentException("镜像仓库必须与服务发布配置一致");
         }
-        ImageArtifactRow existing = mapper.selectImageArtifactByDigest(request.imageRepository().trim(), request.imageDigest().trim());
+        ImageArtifactRow existing = mapper.selectImageArtifactByDigest(pipelineRunId, request.imageRepository().trim(), request.imageDigest().trim());
         if (existing != null) {
             if (!existing.serviceId().equals(String.valueOf(serviceId)) || !existing.pipelineRunId().equals(String.valueOf(pipelineRunId))) {
                 throw new DuplicateKeyException("该镜像 Digest 已属于其他构建记录");
@@ -474,4 +470,72 @@ public class ReleaseExecutionServiceImpl implements ReleaseExecutionService {
     private static String text(LocalDateTime value) {
         return value == null ? null : value.toString();
     }
+
+    @Override
+    @Transactional
+    public String promote(Long projectId, Long serviceId, PromotionRequest request, String actor) {
+        requireActiveProject(projectId);
+        requireActiveService(projectId, serviceId);
+        var env = environmentService.get(projectId, request.environmentId());
+        var policy = releaseConfigurationMapper.selectPolicies(projectId, serviceId).stream()
+                .filter(p -> p.environmentId().equals(env.getId().toString()) && ACTIVE.equals(p.status()))
+                .findFirst().orElseThrow(() -> new IllegalArgumentException("目标环境未绑定或策略已停用"));
+        if (!ACTIVE.equals(env.getStatus()) || env.getNamespace() == null || env.getNamespace().isBlank()
+                || policy.helmChartPath() == null || policy.helmReleaseName() == null) {
+            throw new IllegalArgumentException("请启用目标环境并配置命名空间、Chart 和 Release");
+        }
+        var artifact = getImageArtifactRow(projectId, serviceId, request.imageArtifactId());
+        Long runId = parseId(artifact.pipelineRunId());
+        var run = requirePipelineRun(projectId, serviceId, runId);
+        var config = requireConfiguration(projectId, serviceId);
+        if (!"SUCCESS".equals(run.status()) || !"PUBLISHED".equals(artifact.status())
+                || !config.imageRepository().equals(artifact.imageRepository())) {
+            throw new IllegalArgumentException("仅支持当前镜像仓库中已发布的成功构建制品");
+        }
+        Long previousId = request.previousDeploymentId();
+        if (previousId != null) {
+            var previous = requireDeployment(projectId, serviceId, previousId);
+            if (!"SUCCESS".equals(previous.status()) || !previous.imageArtifactId().equals(artifact.id())
+                    || !policy.environmentId().equals(previous.environmentId())
+                    || !policy.helmReleaseName().equals(previous.helmReleaseName())) {
+                throw new IllegalArgumentException("回滚必须选择目标环境、同一 Release 的成功版本");
+            }
+        }
+        Long id = IdWorker.getId();
+        int count = mapper.insertPromotion(id, projectId, serviceId, runId, request, actor, env.getNamespace(),
+                policy.helmChartPath(), policy.helmReleaseName(), previousId == null ? "DEPLOY" : "ROLLBACK");
+        if (count == 0) {
+            Long existing = mapper.matchPromotion(projectId, serviceId, request);
+            if (existing == null) throw new IllegalArgumentException("请求标识已用于其他发布");
+            return existing.toString();
+        }
+        var params = new java.util.LinkedHashMap<String, String>();
+        params.put("PROJECT_ID", projectId.toString());
+        params.put("SERVICE_ID", serviceId.toString());
+        params.put("PIPELINE_RUN_ID", runId.toString());
+        params.put("DEPLOYMENT_ID", id.toString());
+        params.put("IMAGE_REPOSITORY", artifact.imageRepository());
+        params.put("IMAGE_DIGEST", artifact.imageDigest());
+        params.put("IMAGE_TAG", artifact.imageTag());
+        params.put("K8S_NAMESPACE", env.getNamespace());
+        params.put("HELM_CHART_PATH", policy.helmChartPath());
+        params.put("HELM_RELEASE_NAME", policy.helmReleaseName());
+        params.put("REPOSITORY_URL", config.cloneUrl());
+        params.put("GIT_REF", config.defaultBranch().startsWith("refs/heads/")
+                ? config.defaultBranch() : "refs/heads/" + config.defaultBranch());
+        if (blankToNull(config.credentialReference()) != null) params.put("GIT_CREDENTIALS_ID", config.credentialReference());
+        eventPublisher.publishEvent(new PromotionCreated(projectId, serviceId, id, java.util.Map.copyOf(params)));
+        return id.toString();
+    }
+
+    @Override
+    @Transactional
+    public void promotionResult(Long projectId, Long serviceId, Long runId, Long id,
+                                UpdateDeploymentStatusRequest request) {
+        if (!mapper.isPromotion(projectId, serviceId, runId, id)) {
+            throw new IllegalArgumentException("发布任务与构建不匹配");
+        }
+        updateDeploymentStatus(projectId, serviceId, id, request);
+    }
+
 }

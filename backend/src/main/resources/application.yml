@@ -86,6 +86,7 @@ devops:
     jenkins:
       enabled: ${DEVOPS_JENKINS_ENABLED:false}
       deployment-enabled: ${DEVOPS_JENKINS_DEPLOYMENT_ENABLED:false}
+      promotion-job: ${JENKINS_PROMOTION_JOB:}
       base-url: ${JENKINS_BASE_URL:}
       username: ${JENKINS_USERNAME:}
       api-token: ${JENKINS_API_TOKEN:}

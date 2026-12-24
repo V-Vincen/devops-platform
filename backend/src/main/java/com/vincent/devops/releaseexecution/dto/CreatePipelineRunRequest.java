@@ -19,10 +19,12 @@ public record CreatePipelineRunRequest(
         @Size(max = 255, message = "外部事件 ID 不能超过255个字符")
         String externalEventId,
 
-        @NotBlank(message = "Git 分支或标签不能为空")
+        @NotBlank(message = "Git 分支不能为空")
+        @Pattern(regexp = "^(?!refs/(?!heads/))[A-Za-z0-9._/-]+$", message = "请输入有效的 Git 分支")
         @Size(max = 255, message = "Git 分支或标签不能超过255个字符")
         String gitRef,
 
+        @Pattern(regexp = "[A-Fa-f0-9]{7,64}", message = "提交号必须为 Git 提交哈希")
         @Size(max = 128, message = "提交号不能超过128个字符")
         String commitSha,
 

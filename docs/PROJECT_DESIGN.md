@@ -273,6 +273,14 @@ Helm 校验
 
 GitHub/Gitee 访问令牌、私钥和 Webhook 密钥只能保存为受保护凭据的引用；平台数据库、前端响应、审计日志和 Jenkins 控制台参数不得回显其真实值。Webhook 必须验证签名、事件类型、仓库标识和目标分支，并对同一事件投递保持幂等。
 
+### V9 构建、制品与发布边界
+
+同一 GitHub 事件先匹配分支和变更路径，再按服务去重。每个服务选择首个符合条件的环境作为构建来源，保留 V8 兼容字段。自动部署仅适用于该来源环境的自动部署策略，其他目标通过发布中心明确选择。手动构建仅生成制品。
+
+一次构建可对应多条制品记录，同一摘要允许在不同构建复用。独立发布入口为服务下的 `release-executions/promotions`。客户端提交 requestKey、imageArtifactId、environmentId 和可选的 previousDeploymentId。平台验证项目、服务、环境策略和制品归属，并保存申请人、命名空间、Chart、Release。每次新操作生成一个 UUID，网络重试沿用原 UUID。
+
+独立发布必须由管理员发起。专用 Jenkins Job 按摘要发布，签名回调关联 deploymentId 和 pipelineRunId，不改写原构建。回滚选择同一环境及 Release 下的成功制品版本。历史 Chart 快照、丢失回调的自动对账和跨环境并行自动发布尚未实现。
+
 ## 6. 本期范围
 
 ### 必须完成

@@ -82,3 +82,16 @@ export async function fetchDeploymentRecords(projectId: string, serviceId: strin
   const response = await http.get<ApiResponse<DeploymentRecord[]>>(`${executionPath(projectId, serviceId)}/deployments`)
   return response.data.data!
 }
+
+export async function triggerBuild(projectId: string, serviceId: string, environmentId: string, branch: string) {
+  return http.post(executionPath(projectId, serviceId) + '/pipeline-runs', {
+    environmentId, triggerType: 'MANUAL', gitRef: 'refs/heads/' + branch,
+  })
+}
+
+export async function promote(projectId: string, serviceId: string, environmentId: string,
+                              imageArtifactId: string, requestKey: string, previousDeploymentId?: string) {
+  return http.post(executionPath(projectId, serviceId) + '/promotions', {
+    environmentId, imageArtifactId, requestKey, previousDeploymentId,
+  })
+}

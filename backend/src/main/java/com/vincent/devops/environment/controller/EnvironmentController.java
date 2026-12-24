@@ -94,7 +94,7 @@ public class EnvironmentController {
      * @throws org.springframework.dao.DuplicateKeyException 当前项目下环境编码重复时抛出，接口返回 409
      */
     @PostMapping
-    @PreAuthorize("@projectAccessService.canOperate(authentication, #projectId)")
+    @PreAuthorize("@projectAccessService.canManageRelease(authentication, #projectId)")
     public ApiResponse<EnvironmentResponse> create(
             @PathVariable Long projectId,
             @Valid @RequestBody CreateEnvironmentRequest request
@@ -113,7 +113,7 @@ public class EnvironmentController {
      * @return 修改后的环境详情
      */
     @PutMapping("/{id}")
-    @PreAuthorize("@projectAccessService.canOperate(authentication, #projectId)")
+    @PreAuthorize("@projectAccessService.canManageRelease(authentication, #projectId)")
     public ApiResponse<EnvironmentResponse> update(
             @PathVariable Long projectId,
             @PathVariable Long id,
@@ -133,7 +133,7 @@ public class EnvironmentController {
      * @return 修改后的环境详情
      */
     @PatchMapping("/{id}/status")
-    @PreAuthorize("@projectAccessService.canOperate(authentication, #projectId)")
+    @PreAuthorize("@projectAccessService.canManageRelease(authentication, #projectId)")
     public ApiResponse<EnvironmentResponse> updateStatus(
             @PathVariable Long projectId,
             @PathVariable Long id,

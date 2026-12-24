@@ -49,11 +49,11 @@ async function signOut() {
           <el-menu-item index="/environments">环境管理</el-menu-item>
           <el-menu-item index="/microservices">微服务管理</el-menu-item>
         </el-sub-menu>
-        <el-menu-item index="/pipelines" disabled>
+        <el-menu-item index="/pipelines">
           <el-icon><Tickets /></el-icon>
           <span>持续集成</span>
         </el-menu-item>
-        <el-menu-item index="/deployments" disabled>
+        <el-menu-item index="/deployments">
           <el-icon><Monitor /></el-icon>
           <span>持续部署</span>
         </el-menu-item>

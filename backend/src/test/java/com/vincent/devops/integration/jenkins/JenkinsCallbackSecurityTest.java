@@ -25,6 +25,9 @@ import javax.crypto.spec.SecretKeySpec;
 import java.nio.charset.StandardCharsets;
 import java.util.HexFormat;
 
+import com.vincent.devops.integration.github.GitHubWebhookController;
+import com.vincent.devops.integration.github.GitHubWebhookProcessor;
+import com.vincent.devops.integration.github.GitHubWebhookVerifier;
 import static org.mockito.Mockito.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -79,11 +82,35 @@ class JenkinsCallbackSecurityTest {
         verifyNoInteractions(service);
     }
 
+    @Test
+    void githubPushRequiresSignatureWithoutLogin() throws Exception {
+        String url = "/api/v1/integrations/github/webhook";
+        String body = """
+                {"repository":{"full_name":"test/app"},"ref":"refs/heads/main","after":"abc"}
+                """;
+        var processor = context.getBean(GitHubWebhookProcessor.class);
+        mvc.perform(get(url)).andExpect(status().isUnauthorized());
+        mvc.perform(post(url).header("X-GitHub-Event", "push").header("X-GitHub-Delivery", "test")
+                .contentType("application/json").content(body)).andExpect(status().isBadRequest());
+        verifyNoInteractions(processor);
+        Mac mac = Mac.getInstance("HmacSHA256");
+        mac.init(new SecretKeySpec(SECRET.getBytes(StandardCharsets.UTF_8), "HmacSHA256"));
+        String signature = "sha256=" + HexFormat.of().formatHex(mac.doFinal(body.getBytes(StandardCharsets.UTF_8)));
+        mvc.perform(post(url).header("X-GitHub-Event", "push").header("X-GitHub-Delivery", "test")
+                .header("X-Hub-Signature-256", signature)
+                .contentType("application/json").content(body)).andExpect(status().isOk());
+        verify(processor).process(any());
+    }
+
     @Configuration
     @EnableWebMvc
     @Import({SecurityConfig.class, AuthTokenFilter.class, JenkinsCallbackController.class,
             JenkinsCallbackVerifier.class, GlobalExceptionHandler.class})
     static class TestConfiguration {
+        @Bean GitHubWebhookProcessor processor() { return mock(GitHubWebhookProcessor.class); }
+        @Bean GitHubWebhookController github(GitHubWebhookProcessor processor, JsonMapper mapper) {
+            return new GitHubWebhookController(new GitHubWebhookVerifier(mapper), processor, SECRET);
+        }
         @Bean AuthTokenStore tokenStore() { return mock(AuthTokenStore.class); }
         @Bean ReleaseExecutionService service() { return mock(ReleaseExecutionService.class); }
         @Bean JsonMapper jsonMapper() { return JsonMapper.builder().build(); }

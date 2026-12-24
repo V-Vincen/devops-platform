@@ -36,6 +36,12 @@ public class JenkinsCallbackController {
             @RequestBody @NotBlank String payload
     ) {
         JenkinsCallbackEvent event = verifier.verifyAndParse(signature, payload, callbackSecret);
+        if (event.deploymentId() != null) {
+            releaseExecutionService.promotionResult(event.projectId(), event.serviceId(), event.pipelineRunId(),
+                    event.deploymentId(), new com.vincent.devops.releaseexecution.dto.UpdateDeploymentStatusRequest(
+                            event.status(), event.helmRevision(), event.failureSummary()));
+            return ApiResponse.ok(null);
+        }
         releaseExecutionService.updatePipelineRunStatus(event.projectId(), event.serviceId(), event.pipelineRunId(),
                 new UpdatePipelineRunStatusRequest(event.status(), event.jobName(), event.buildNumber(),
                         event.buildUrl(), event.failureSummary()));

@@ -7,6 +7,11 @@ import com.vincent.devops.microservice.service.MicroserviceService;
 import com.vincent.devops.project.domain.ProjectEntity;
 import com.vincent.devops.project.service.ProjectService;
 import com.vincent.devops.releaseconfig.dto.ReleaseConfigurationRow;
+import com.vincent.devops.releaseconfig.dto.EnvironmentPolicyResponse;
+import com.vincent.devops.releaseexecution.dto.ImageArtifactRow;
+import com.vincent.devops.releaseexecution.dto.PromotionRequest;
+import com.vincent.devops.releaseexecution.event.PromotionCreated;
+import org.mockito.ArgumentCaptor;
 import com.vincent.devops.releaseconfig.mapper.ReleaseConfigurationMapper;
 import com.vincent.devops.releaseexecution.dto.CreatePipelineRunRequest;
 import com.vincent.devops.releaseexecution.dto.PipelineRunRow;
@@ -86,7 +91,7 @@ class ReleaseExecutionServiceImplTest {
         when(releaseConfigurationMapper.selectConfiguration(1L, 2L)).thenReturn(configuration());
         when(mapper.existsActivePolicy(1L, 2L, 3L)).thenReturn(true);
         PipelineRunRow row = pipelineRun("PENDING", "event-1");
-        when(mapper.selectPipelineRunByExternalEvent(10L, "event-1")).thenReturn(row);
+        when(mapper.selectPipelineRunByExternalEvent(2L, 10L, "event-1")).thenReturn(row);
 
         var response = service.createPipelineRun(1L, 2L, new CreatePipelineRunRequest(
                 3L, "WEBHOOK", "event-1", "refs/heads/main", null, null
@@ -105,6 +110,30 @@ class ReleaseExecutionServiceImplTest {
         assertThrows(IllegalArgumentException.class, () -> service.updatePipelineRunStatus(1L, 2L, 20L,
                 new UpdatePipelineRunStatusRequest("FAILED", null, null, null, null)));
         verify(mapper, never()).updatePipelineRunStatus(any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any());
+    }
+
+    @Test
+    void promotesOneBuildToAnotherEnvironmentOnlyOnce() {
+        var target = environment();
+        target.setId(4L);
+        target.setNamespace("qa");
+        when(environmentService.get(1L, 4L)).thenReturn(target);
+        when(releaseConfigurationMapper.selectPolicies(1L, 2L)).thenReturn(java.util.List.of(
+                new EnvironmentPolicyResponse("4", "qa", "测试", "MANUAL_ONLY", true, "ACTIVE", "charts/demo", "demo-qa")));
+        when(mapper.selectImageArtifact(1L, 2L, 5L)).thenReturn(new ImageArtifactRow("5", "1", "2", "20",
+                "nexus.local/demo", "test", "sha256:" + "a".repeat(64), "PUBLISHED", null, null, null));
+        when(mapper.selectPipelineRun(1L, 2L, 20L)).thenReturn(pipelineRun("SUCCESS"));
+        when(releaseConfigurationMapper.selectConfiguration(1L, 2L)).thenReturn(configuration());
+        var request = new PromotionRequest(java.util.UUID.randomUUID().toString(), 5L, 4L, null);
+        when(mapper.insertPromotion(any(), eq(1L), eq(2L), eq(20L), eq(request), eq("admin"),
+                eq("qa"), eq("charts/demo"), eq("demo-qa"), eq("DEPLOY"))).thenReturn(1, 0);
+        String id = service.promote(1L, 2L, request, "admin");
+        when(mapper.matchPromotion(1L, 2L, request)).thenReturn(Long.valueOf(id));
+        assertEquals(id, service.promote(1L, 2L, request, "admin"));
+        var event = ArgumentCaptor.forClass(PromotionCreated.class);
+        verify(eventPublisher).publishEvent(event.capture());
+        assertEquals("qa", event.getValue().parameters().get("K8S_NAMESPACE"));
+        assertEquals("sha256:" + "a".repeat(64), event.getValue().parameters().get("IMAGE_DIGEST"));
     }
 
     private ProjectEntity project() {

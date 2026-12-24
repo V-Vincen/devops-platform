@@ -1,5 +1,6 @@
 package com.vincent.devops.releaseexecution.controller;
 
+import com.vincent.devops.releaseexecution.dto.PromotionRequest;
 import com.vincent.devops.common.ApiResponse;
 import com.vincent.devops.releaseexecution.dto.CreateDeploymentRequest;
 import com.vincent.devops.releaseexecution.dto.CreateImageArtifactRequest;
@@ -38,6 +39,9 @@ public class ReleaseExecutionController {
     @PreAuthorize("@projectAccessService.canManageRelease(authentication, #projectId)")
     public ApiResponse<PipelineRunResponse> createPipelineRun(@PathVariable Long projectId, @PathVariable Long serviceId,
                                                                @Valid @RequestBody CreatePipelineRunRequest request) {
+        if ("WEBHOOK".equals(request.triggerType()) || request.externalEventId() != null) {
+            throw new IllegalArgumentException("外部事件只能通过验签入口创建");
+        }
         return ApiResponse.ok(service.createPipelineRun(projectId, serviceId, request));
     }
 
@@ -110,5 +114,12 @@ public class ReleaseExecutionController {
             @Valid @RequestBody UpdateDeploymentStatusRequest request
     ) {
         return ApiResponse.ok(service.updateDeploymentStatus(projectId, serviceId, deploymentId, request));
+    }
+
+    @PostMapping("/promotions")
+    @PreAuthorize("@projectAccessService.canManageRelease(authentication, #projectId)")
+    public ApiResponse<String> promote(@PathVariable Long projectId, @PathVariable Long serviceId,
+                                       @Valid @RequestBody PromotionRequest request, java.security.Principal principal) {
+        return ApiResponse.ok(service.promote(projectId, serviceId, request, principal == null ? "local" : principal.getName()));
     }
 }

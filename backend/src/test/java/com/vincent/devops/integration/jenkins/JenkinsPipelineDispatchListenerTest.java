@@ -138,7 +138,7 @@ class JenkinsPipelineDispatchListenerTest {
     }
 
     private static PipelineRunResponse pipelineRun(String commitSha) {
-        return new PipelineRunResponse("4", "1", "2", "3", "10", "11", "MANUAL", null,
+        return new PipelineRunResponse("4", "1", "2", "3", "10", "11", "WEBHOOK", null,
                 "refs/heads/main", commitSha, "PENDING", null, null, null, "{}",
                 "2026-10-28T12:00:00", null, null, null, "2026-10-28T12:00:00", "2026-10-28T12:00:00");
     }

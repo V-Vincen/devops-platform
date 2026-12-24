@@ -15,13 +15,14 @@ public record JenkinsCallbackEvent(
         String imageDigest,
         String deploymentStatus,
         String helmReleaseName,
-        Integer helmRevision
+        Integer helmRevision,
+        Long deploymentId
 ) {
     public JenkinsCallbackEvent(Long projectId, Long serviceId, Long pipelineRunId, String status,
                                 String jobName, Long buildNumber, String buildUrl, String failureSummary,
                                 String imageRepository, String imageTag, String imageDigest) {
         this(projectId, serviceId, pipelineRunId, status, jobName, buildNumber, buildUrl, failureSummary,
-                imageRepository, imageTag, imageDigest, null, null, null);
+                imageRepository, imageTag, imageDigest, null, null, null, null);
     }
 
     public boolean containsImageArtifact() {

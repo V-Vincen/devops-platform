@@ -59,11 +59,16 @@ public class JenkinsCallbackVerifier {
                     || ("SUCCESS".equals(deploymentStatus) && (revision == null || revision > Integer.MAX_VALUE)))) {
                 throw new IllegalArgumentException("Jenkins 部署回调必须关联已发布镜像、合法 Release 和版本");
             }
+            Long deploymentId = positiveLong(root.path("deploymentId"));
+            if (root.has("deploymentId") && (deploymentId == null || containsImageArtifact || deploymentStatus != null
+                    || ("SUCCESS".equals(status) && revision == null))) {
+                throw new IllegalArgumentException("独立发布回调参数不正确");
+            }
             return new JenkinsCallbackEvent(projectId, serviceId, pipelineRunId, status,
                     text(root.path("jobName")), positiveLong(root.path("buildNumber")),
                     text(root.path("buildUrl")), text(root.path("failureSummary")),
                     imageRepository, imageTag, imageDigest, deploymentStatus, releaseName,
-                    revision == null ? null : Math.toIntExact(revision));
+                    revision == null ? null : Math.toIntExact(revision), deploymentId);
         } catch (JacksonException exception) {
             throw new IllegalArgumentException("Jenkins 回调请求体不是合法 JSON");
         }

@@ -1,5 +1,6 @@
 package com.vincent.devops.releaseexecution.service;
 
+import com.vincent.devops.releaseexecution.dto.PromotionRequest;
 import com.vincent.devops.releaseexecution.dto.CreateDeploymentRequest;
 import com.vincent.devops.releaseexecution.dto.CreateImageArtifactRequest;
 import com.vincent.devops.releaseexecution.dto.CreatePipelineRunRequest;
@@ -39,4 +40,8 @@ public interface ReleaseExecutionService {
 
     DeploymentResponse updateDeploymentStatus(Long projectId, Long serviceId, Long deploymentId,
                                               UpdateDeploymentStatusRequest request);
+
+    String promote(Long projectId, Long serviceId, PromotionRequest request, String actor);
+
+    void promotionResult(Long projectId, Long serviceId, Long runId, Long id, UpdateDeploymentStatusRequest request);
 }
