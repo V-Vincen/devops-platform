@@ -59,6 +59,7 @@ async function signOut() {
           <span>持续部署</span>
         </el-menu-item>
         <el-menu-item index="/reviews"><el-icon><Checked /></el-icon><span>发布审批</span></el-menu-item>
+        <el-menu-item index="/runtime"><el-icon><Monitor /></el-icon><span>运行管理</span></el-menu-item>
         <el-sub-menu v-if="isAdministrator" index="system-settings">
           <template #title>
             <el-icon><Setting /></el-icon>
