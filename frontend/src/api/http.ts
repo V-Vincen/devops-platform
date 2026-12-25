@@ -1,3 +1,4 @@
+import { t } from '../preferences'
 import axios from 'axios'
 import { ElMessage } from 'element-plus'
 
@@ -25,7 +26,7 @@ http.interceptors.request.use((config) => {
 http.interceptors.response.use(
   (response) => response,
   (error) => {
-    const message = error.response?.data?.message ?? '请求失败，请稍后重试'
+    const message = error.response?.data?.message ?? t('请求失败，请稍后重试')
     ElMessage.error(message)
     if (error.response?.status === 401 && window.location.pathname !== '/login') {
       localStorage.removeItem('devops-access-token')

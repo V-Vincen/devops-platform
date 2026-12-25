@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import { t, locale } from '../preferences'
+
+import TreeNode from '../TreeNode.vue'
 import { onMounted, reactive, ref } from 'vue'
 import {
   Delete,
@@ -45,8 +48,8 @@ const editForm = reactive({
 })
 
 const rules = {
-  code: [{ required: true, message: '请输入项目编码', trigger: 'blur' }],
-  name: [{ required: true, message: '请输入项目名称', trigger: 'blur' }],
+  code: [{ required: true, get message() { return t('请输入项目编码') }, trigger: 'blur' }],
+  name: [{ required: true, get message() { return t('请输入项目名称') }, trigger: 'blur' }],
 }
 
 async function search() {
@@ -79,7 +82,7 @@ async function submitCreate() {
     await store.add(createForm)
     createVisible.value = false
     resetCreateForm()
-    ElMessage.success('项目创建成功')
+    ElMessage.success(t('项目创建成功'))
   } finally {
     submitting.value = false
   }
@@ -120,7 +123,7 @@ async function submitEdit() {
     })
     editVisible.value = false
     resetEditForm()
-    ElMessage.success('项目修改成功')
+    ElMessage.success(t('项目修改成功'))
   } finally {
     submitting.value = false
   }
@@ -138,12 +141,12 @@ async function openDetail(row: Project) {
 
 async function toggleStatus(row: Project) {
   const targetStatus = row.status === 'ACTIVE' ? 'DISABLED' : 'ACTIVE'
-  const actionText = targetStatus === 'DISABLED' ? '停用' : '启用'
+  const actionText = targetStatus === 'DISABLED' ? t('停用') : t('启用')
   try {
     await ElMessageBox.confirm(
-      `确定要${actionText}项目“${row.name}”吗？`,
-      `${actionText}项目`,
-      { type: 'warning', confirmButtonText: '确定', cancelButtonText: '取消' },
+      t('confirmation415', [actionText, row.name]),
+      t('confirmation416', [actionText]),
+      { type: 'warning', confirmButtonText: t('确定'), cancelButtonText: t('取消') },
     )
   } catch {
     return
@@ -152,7 +155,7 @@ async function toggleStatus(row: Project) {
   actionLoadingId.value = row.id
   try {
     await store.changeStatus(row.id, targetStatus)
-    ElMessage.success(`项目已${actionText}`)
+    ElMessage.success(t('confirmation417', [actionText]))
   } finally {
     actionLoadingId.value = null
   }
@@ -164,19 +167,19 @@ async function toggleStatus(row: Project) {
  */
 async function removeProjects(rows: Project[] = selectedRows.value) {
   if (rows.length === 0) {
-    ElMessage.warning('请先选择需要删除的项目')
+    ElMessage.warning(t('请先选择需要删除的项目'))
     return
   }
   if (rows.some((row) => row.status === 'ACTIVE')) {
-    ElMessage.warning('选中项目包含启用状态数据，请先全部停用')
+    ElMessage.warning(t('选中项目包含启用状态数据，请先全部停用'))
     return
   }
 
   try {
     await ElMessageBox.confirm(
-      `删除后选中的 ${rows.length} 个项目将从默认列表隐藏，确定继续吗？`,
-      '批量删除项目',
-      { type: 'error', confirmButtonText: '确认删除', cancelButtonText: '取消' },
+      t('confirmation418', [rows.length]),
+      t('批量删除项目'),
+      { type: 'error', confirmButtonText: t('确认删除'), cancelButtonText: t('取消') },
     )
   } catch {
     return
@@ -187,28 +190,35 @@ async function removeProjects(rows: Project[] = selectedRows.value) {
     await deleteProjects(rows.map((row) => row.id))
     selectedRows.value = []
     await store.load()
-    ElMessage.success(`已删除 ${rows.length} 个项目`)
+    ElMessage.success(t('confirmation419', [rows.length]))
   } finally {
     batchDeleting.value = false
   }
 }
 
 function formatDateTime(value?: string | null) {
-  return value ? new Date(value).toLocaleString('zh-CN', { hour12: false }) : '-'
+  return value ? new Date(value).toLocaleString(locale.value, { hour12: false }) : '-'
 }
 
 onMounted(() => store.load())
 </script>
 
 <template>
+  <Teleport to="#resources">
+      <small>{{ t('当前页 ·') }} {{store.records.length}}</small>
+      <template v-for="(row,i) in store.records" :key="row.id">
+        <TreeNode kind="project" :label="row.name" @click="openDetail(row)"/>
+      </template>
+  </Teleport>
+  <Teleport defer to="#selection">{{store.records.length}} {{ t('· 当前页') }}</Teleport>
   <section class="page-section">
     <div class="page-heading compact-page-heading">
       <div>
         <p class="eyebrow">PROJECTS</p>
         <div class="page-title-row">
-          <h1>项目管理</h1>
+          <h1>{{ t('项目管理') }}</h1>
           <span class="page-title-divider" />
-          <p class="page-description">维护业务项目，并为后续服务、环境和流水线建立统一入口。</p>
+          <p class="page-description">{{ t('维护业务项目，并为后续服务、环境和流水线建立统一入口。') }}</p>
         </div>
       </div>
     </div>
@@ -217,20 +227,20 @@ onMounted(() => store.load())
       <div class="filter-layout">
         <div class="filter-fields">
           <label class="filter-field">
-            <span>项目关键字</span>
-            <el-input v-model="store.keyword" clearable placeholder="项目编码或名称" @keyup.enter="search" />
+            <span>{{ t('项目关键字') }}</span>
+            <el-input v-model="store.keyword" clearable :placeholder="t('项目编码或名称')" @keyup.enter="search" />
           </label>
           <label class="filter-field">
-            <span>项目状态</span>
-            <el-select v-model="store.status" clearable placeholder="全部状态">
-              <el-option label="启用" value="ACTIVE" />
-              <el-option label="停用" value="DISABLED" />
+            <span>{{ t('项目状态') }}</span>
+            <el-select v-model="store.status" clearable :placeholder="t('全部状态')">
+              <el-option :label="t('已启用')" value="ACTIVE" />
+              <el-option :label="t('已停用')" value="DISABLED" />
             </el-select>
           </label>
         </div>
         <div class="filter-actions">
-          <el-button size="small" class="action-button action-search" :icon="Search" @click="search">搜索</el-button>
-          <el-button size="small" class="action-button action-reset" :icon="RefreshLeft" @click="resetSearch">重置</el-button>
+          <el-button size="small" class="action-button action-search" :icon="Search" @click="search">{{ t('搜索') }}</el-button>
+          <el-button size="small" class="action-button action-reset" :icon="RefreshLeft" @click="resetSearch">{{ t('重置') }}</el-button>
         </div>
       </div>
     </el-card>
@@ -238,7 +248,7 @@ onMounted(() => store.load())
     <el-card shadow="never" class="table-card">
       <div class="table-toolbar">
         <div class="table-toolbar-actions">
-          <el-button size="small" class="action-button action-create" :icon="Plus" @click="createVisible = true">新增</el-button>
+          <el-button size="small" class="action-button action-create" :icon="Plus" @click="createVisible = true">{{ t('新增') }}</el-button>
           <el-button
             size="small"
             class="action-button action-edit"
@@ -246,7 +256,7 @@ onMounted(() => store.load())
             :disabled="selectedRows.length !== 1"
             @click="openSelectedEdit"
           >
-            修改
+            {{ t('修改') }}
           </el-button>
           <el-button
             size="small"
@@ -256,12 +266,12 @@ onMounted(() => store.load())
             :disabled="selectedRows.length === 0"
             @click="removeProjects()"
           >
-            删除
+            {{ t('删除') }}
           </el-button>
         </div>
       </div>
 
-      <el-table
+      <el-table show-overflow-tooltip
         v-loading="store.loading"
         :data="store.records"
         row-key="id"
@@ -269,25 +279,25 @@ onMounted(() => store.load())
         @selection-change="handleSelectionChange"
       >
         <el-table-column type="selection" fixed="left" width="52" :resizable="false" />
-        <el-table-column prop="code" label="项目编码" min-width="180" />
-        <el-table-column prop="name" label="项目名称" min-width="180" />
-        <el-table-column prop="description" label="描述" min-width="260" show-overflow-tooltip />
-        <el-table-column prop="status" label="状态" width="110">
+        <el-table-column class-name="technical" prop="code" :label="t('项目编码')" min-width="180" />
+        <el-table-column prop="name" :label="t('项目名称')" min-width="180" />
+        <el-table-column prop="description" :label="t('描述')" min-width="260" show-overflow-tooltip />
+        <el-table-column prop="status" :label="t('状态')" width="110">
           <template #default="{ row }">
             <el-tag :type="row.status === 'ACTIVE' ? 'success' : 'info'">
-              {{ row.status === 'ACTIVE' ? '启用' : '停用' }}
+              {{ row.status === 'ACTIVE' ? t('已启用') : t('已停用') }}
             </el-tag>
           </template>
         </el-table-column>
-        <el-table-column prop="createdAt" label="创建时间" min-width="180">
+        <el-table-column prop="createdAt" :label="t('创建时间')" min-width="180">
           <template #default="{ row }">{{ formatDateTime(row.createdAt) }}</template>
         </el-table-column>
-        <el-table-column label="操作" fixed="right" width="409" :resizable="false" class-name="operation-column">
+        <el-table-column :label="t('操作')" fixed="right" width="210" :resizable="false" class-name="operation-column">
           <template #default="{ row }">
-            <el-button size="small" class="table-action-button action-detail" :icon="View" @click="openDetail(row)">详情</el-button>
-            <el-button size="small" class="table-action-button action-edit" :icon="EditPen" @click="openEdit(row)">修改</el-button>
-            <el-button size="small" class="table-action-button action-primary" :icon="FolderOpened" @click="openEnvironments(row)">环境</el-button>
-            <el-button size="small" class="table-action-button action-primary" :icon="Monitor" @click="openMicroservices(row)">微服务</el-button>
+            <el-button size="small" class="table-action-button action-detail" :icon="View" @click="openDetail(row)" :title="t('详情')" :aria-label="t('详情')"/>
+            <el-button size="small" class="table-action-button action-edit" :icon="EditPen" @click="openEdit(row)" :title="t('修改')" :aria-label="t('修改')"/>
+            <el-button size="small" class="table-action-button action-primary" :icon="FolderOpened" @click="openEnvironments(row)" :title="t('环境')" :aria-label="t('环境')"/>
+            <el-button size="small" class="table-action-button action-primary" :icon="Monitor" @click="openMicroservices(row)" :title="t('微服务')" :aria-label="t('微服务')"/>
             <el-button
               size="small"
               class="table-action-button"
@@ -295,9 +305,7 @@ onMounted(() => store.load())
               :icon="SwitchButton"
               :loading="actionLoadingId === row.id"
               @click="toggleStatus(row)"
-            >
-              {{ row.status === 'ACTIVE' ? '停用' : '启用' }}
-            </el-button>
+             :title="row.status === 'ACTIVE' ? t('停用') : t('启用')" :aria-label="row.status === 'ACTIVE' ? t('停用') : t('启用')"/>
             <el-button
               size="small"
               class="table-action-button action-delete"
@@ -305,9 +313,7 @@ onMounted(() => store.load())
               :disabled="row.status === 'ACTIVE'"
               :loading="batchDeleting"
               @click="removeProjects([row])"
-            >
-              删除
-            </el-button>
+             :title="t('删除')" :aria-label="t('删除')"/>
           </template>
         </el-table-column>
       </el-table>
@@ -325,56 +331,56 @@ onMounted(() => store.load())
       </div>
     </el-card>
 
-    <el-dialog v-model="createVisible" title="新建项目" width="520px" @closed="resetCreateForm">
+    <el-dialog v-model="createVisible" :title="t('新建项目')" width="520px" @closed="resetCreateForm">
       <el-form ref="createFormRef" :model="createForm" :rules="rules" label-width="88px">
-        <el-form-item label="项目编码" prop="code">
-          <el-input v-model="createForm.code" placeholder="例如 demo-project" />
+        <el-form-item :label="t('项目编码')" prop="code">
+          <el-input v-model="createForm.code" :placeholder="t('例如 demo-project')" />
         </el-form-item>
-        <el-form-item label="项目名称" prop="name">
-          <el-input v-model="createForm.name" placeholder="例如 演示项目" />
+        <el-form-item :label="t('项目名称')" prop="name">
+          <el-input v-model="createForm.name" :placeholder="t('例如 演示项目')" />
         </el-form-item>
-        <el-form-item label="项目描述" prop="description">
+        <el-form-item :label="t('项目描述')" prop="description">
           <el-input v-model="createForm.description" type="textarea" :rows="4" />
         </el-form-item>
       </el-form>
       <template #footer>
-        <el-button @click="createVisible = false">取消</el-button>
-        <el-button type="primary" :loading="submitting" @click="submitCreate">创建</el-button>
+        <el-button @click="createVisible = false">{{ t('取消') }}</el-button>
+        <el-button type="primary" :loading="submitting" @click="submitCreate">{{ t('创建') }}</el-button>
       </template>
     </el-dialog>
 
-    <el-dialog v-model="editVisible" title="编辑项目" width="520px" @closed="resetEditForm">
+    <el-dialog v-model="editVisible" :title="t('编辑项目')" width="520px" @closed="resetEditForm">
       <el-form ref="editFormRef" :model="editForm" :rules="rules" label-width="88px">
-        <el-form-item label="项目编码">
+        <el-form-item :label="t('项目编码')">
           <el-input v-model="editForm.code" disabled />
         </el-form-item>
-        <el-form-item label="项目名称" prop="name">
-          <el-input v-model="editForm.name" placeholder="请输入项目名称" />
+        <el-form-item :label="t('项目名称')" prop="name">
+          <el-input v-model="editForm.name" :placeholder="t('请输入项目名称')" />
         </el-form-item>
-        <el-form-item label="项目描述" prop="description">
+        <el-form-item :label="t('项目描述')" prop="description">
           <el-input v-model="editForm.description" type="textarea" :rows="4" />
         </el-form-item>
       </el-form>
       <template #footer>
-        <el-button @click="editVisible = false">取消</el-button>
-        <el-button type="primary" :loading="submitting" @click="submitEdit">保存</el-button>
+        <el-button @click="editVisible = false">{{ t('取消') }}</el-button>
+        <el-button type="primary" :loading="submitting" @click="submitEdit">{{ t('保存') }}</el-button>
       </template>
     </el-dialog>
 
-    <el-drawer v-model="detailVisible" title="项目详情" size="480px">
+    <el-drawer resizable append-to-body v-model="detailVisible" :title="t('项目详情')" size="480px">
       <div v-loading="detailLoading" class="project-detail-panel">
         <template v-if="detailProject">
           <el-descriptions :column="1" border>
-            <el-descriptions-item label="项目编码">{{ detailProject.code }}</el-descriptions-item>
-            <el-descriptions-item label="项目名称">{{ detailProject.name }}</el-descriptions-item>
-            <el-descriptions-item label="状态">
+            <el-descriptions-item :label="t('项目编码')">{{ detailProject.code }}</el-descriptions-item>
+            <el-descriptions-item :label="t('项目名称')">{{ detailProject.name }}</el-descriptions-item>
+            <el-descriptions-item :label="t('状态')">
               <el-tag :type="detailProject.status === 'ACTIVE' ? 'success' : 'info'">
-                {{ detailProject.status === 'ACTIVE' ? '启用' : '停用' }}
+                {{ detailProject.status === 'ACTIVE' ? t('启用') : t('停用') }}
               </el-tag>
             </el-descriptions-item>
-            <el-descriptions-item label="项目描述">{{ detailProject.description || '-' }}</el-descriptions-item>
-            <el-descriptions-item label="创建时间">{{ formatDateTime(detailProject.createdAt) }}</el-descriptions-item>
-            <el-descriptions-item label="更新时间">{{ formatDateTime(detailProject.updatedAt) }}</el-descriptions-item>
+            <el-descriptions-item :label="t('项目描述')">{{ detailProject.description || '-' }}</el-descriptions-item>
+            <el-descriptions-item :label="t('创建时间')">{{ formatDateTime(detailProject.createdAt) }}</el-descriptions-item>
+            <el-descriptions-item :label="t('更新时间')">{{ formatDateTime(detailProject.updatedAt) }}</el-descriptions-item>
           </el-descriptions>
         </template>
       </div>

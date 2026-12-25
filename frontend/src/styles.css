@@ -1,11 +1,3 @@
-:root {
-  color: #172033;
-  background: #f5f7fa;
-  font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-  font-synthesis: none;
-  text-rendering: optimizeLegibility;
-}
-
 * {
   box-sizing: border-box;
 }
@@ -15,31 +7,14 @@ body {
   min-width: 320px;
 }
 
-.app-shell {
-  min-height: 100vh;
-}
-
-.app-sidebar {
-  background: #101827;
-  color: #e5edf8;
-}
-
-.brand {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  height: 84px;
-  padding: 0 24px;
-}
-
 .brand-mark {
   display: grid;
   width: 36px;
   height: 36px;
   place-items: center;
   border-radius: 12px;
-  background: linear-gradient(135deg, #61a8ff, #7769f2);
-  color: #fff;
+  background: var(--accent);
+  color: var(--surface);
   font-size: 20px;
   font-weight: 800;
 }
@@ -51,65 +26,10 @@ body {
 
 .brand-subtitle {
   margin-top: 2px;
-  color: #7f8da7;
+  color: var(--muted);
   font-size: 11px;
   letter-spacing: 0.08em;
   text-transform: uppercase;
-}
-
-.app-menu {
-  border-right: 0;
-  background: transparent;
-}
-
-.app-menu .el-menu-item {
-  margin: 4px 12px;
-  border-radius: 10px;
-  color: #95a4bd;
-}
-
-.app-menu .el-menu-item.is-active {
-  background: #263651;
-  color: #fff;
-}
-
-.app-menu .el-menu-item:hover {
-  background: #1c2a40;
-  color: #fff;
-}
-
-.app-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  height: 84px;
-  padding: 0 34px;
-  border-bottom: 1px solid #e7ebf2;
-  background: #fff;
-}
-
-.header-user {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  color: #526078;
-  font-size: 13px;
-}
-
-.header-title {
-  font-size: 18px;
-  font-weight: 700;
-}
-
-.header-caption {
-  margin-top: 5px;
-  color: #8a94a6;
-  font-size: 13px;
-}
-
-.app-main {
-  padding: 34px;
-  background: #f5f7fa;
 }
 
 .page-heading {
@@ -121,7 +41,7 @@ body {
 
 .eyebrow {
   margin: 0 0 8px;
-  color: #7182a2;
+  color: var(--muted);
   font-size: 11px;
   font-weight: 700;
   letter-spacing: 0.16em;
@@ -130,7 +50,7 @@ body {
 h1,
 h2 {
   margin: 0;
-  color: #172033;
+  color: var(--ink);
 }
 
 h1 {
@@ -143,7 +63,7 @@ h2 {
 
 .page-description {
   margin: 10px 0 0;
-  color: #77839a;
+  color: var(--muted);
   font-size: 14px;
 }
 
@@ -156,24 +76,24 @@ h2 {
 .stat-card,
 .content-card,
 .welcome-card {
-  border: 1px solid #e8ecf3;
+  border: 1px solid var(--line);
   border-radius: 14px;
 }
 
 .stat-label {
-  color: #78849a;
+  color: var(--muted);
   font-size: 13px;
 }
 
 .stat-value {
   margin: 16px 0 8px;
-  color: #172033;
+  color: var(--ink);
   font-size: 22px;
   font-weight: 700;
 }
 
 .stat-note {
-  color: #9aa4b5;
+  color: var(--muted);
   font-size: 12px;
 }
 
@@ -191,7 +111,7 @@ h2 {
 
 .welcome-content p:not(.eyebrow) {
   margin: 12px 0 0;
-  color: #77839a;
+  color: var(--muted);
   font-size: 14px;
 }
 
@@ -232,16 +152,16 @@ h2 {
 
 .login-page {
   display: grid;
-  min-height: 100vh;
+  min-height: 0;
   place-items: center;
   padding: 24px;
-  background: radial-gradient(circle at 20% 20%, #e9f2ff, transparent 38%), #f5f7fa;
+  background: var(--shell);
 }
 
 .login-card {
   width: min(420px, 100%);
   padding: 14px;
-  border: 1px solid #e8ecf3;
+  border: 1px solid var(--line);
   border-radius: 18px;
 }
 
@@ -262,118 +182,9 @@ h2 {
 
 .login-hint {
   margin: 22px 0 0;
-  color: #9aa4b5;
+  color: var(--muted);
   font-size: 12px;
   line-height: 1.6;
-}
-
-/* 第二阶段资源管理界面的紧凑布局与小屏幕适配。 */
-.app-shell > .el-container,
-.page-section {
-  min-width: 0;
-}
-
-.app-sidebar {
-  background: #111a2b;
-}
-
-.brand {
-  height: 68px;
-  padding: 0 18px;
-}
-
-.brand-mark {
-  width: 34px;
-  height: 34px;
-  font-size: 18px;
-}
-
-.brand-title {
-  font-size: 16px;
-}
-
-.brand-subtitle {
-  font-size: 10px;
-}
-
-.app-menu,
-.app-menu .el-menu {
-  border-right: 0;
-  background: transparent;
-}
-
-.app-menu .el-menu-item,
-.app-menu .el-sub-menu__title {
-  height: 46px;
-  margin: 3px 10px;
-  border-radius: 9px;
-  color: #9eacc4;
-  line-height: 46px;
-}
-
-.app-menu .el-sub-menu .el-menu-item {
-  min-width: 0;
-  height: 40px;
-  margin: 2px 10px 2px 22px;
-  padding-left: 34px !important;
-  font-size: 13px;
-  line-height: 40px;
-}
-
-.app-menu .el-menu-item.is-active,
-.app-menu .el-sub-menu.is-opened > .el-sub-menu__title {
-  background: #283a58;
-  color: #fff;
-}
-
-.app-menu .el-menu-item:hover,
-.app-menu .el-sub-menu__title:hover {
-  background: #1d2c44;
-  color: #fff;
-}
-
-.app-header {
-  height: 58px;
-  padding: 0 24px;
-}
-
-.header-context,
-.header-user {
-  display: flex;
-  align-items: center;
-}
-
-.header-context {
-  gap: 10px;
-  min-width: 0;
-}
-
-.header-user {
-  gap: 12px;
-  flex-shrink: 0;
-}
-
-.header-title {
-  font-size: 15px;
-  white-space: nowrap;
-}
-
-.header-divider {
-  width: 1px;
-  height: 16px;
-  background: #dce2eb;
-}
-
-.header-caption {
-  margin-top: 0;
-  color: #8a95a8;
-  font-size: 12px;
-  white-space: nowrap;
-}
-
-.app-main {
-  min-width: 0;
-  padding: 12px 14px 18px;
 }
 
 .page-heading {
@@ -402,7 +213,7 @@ h1 {
 
 .context-card {
   margin-bottom: 14px;
-  border: 1px solid #e8ecf3;
+  border: 1px solid var(--line);
   border-radius: 12px;
 }
 
@@ -423,14 +234,14 @@ h1 {
 }
 
 .context-label {
-  color: #35425a;
+  color: var(--ink);
   font-size: 13px;
   font-weight: 650;
 }
 
 .context-description {
   margin-top: 3px;
-  color: #8b96a8;
+  color: var(--muted);
   font-size: 12px;
 }
 
@@ -462,7 +273,7 @@ h1 {
 
 .page-title-row h1 {
   margin: 0;
-  color: #1f2d44;
+  color: var(--ink);
   font-size: 20px;
   line-height: 1.3;
 }
@@ -471,12 +282,12 @@ h1 {
   width: 1px;
   height: 20px;
   flex: 0 0 1px;
-  background: #dbe2ec;
+  background: var(--line);
 }
 
 .page-title-row .page-description {
   margin: 0;
-  color: #7e8ca3;
+  color: var(--muted);
   font-size: 14px;
   line-height: 1.5;
 }
@@ -485,9 +296,9 @@ h1 {
 .table-card {
   overflow: hidden;
   margin-bottom: 10px;
-  border: 1px solid #e7edf5;
+  border: 1px solid var(--line);
   border-radius: 10px;
-  background: #fff;
+  background: var(--surface);
   box-shadow: none;
 }
 
@@ -525,7 +336,7 @@ h1 {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  color: #4c5c73;
+  color: var(--muted);
   font-size: 13px;
   white-space: nowrap;
 }
@@ -579,72 +390,6 @@ h1 {
   border-width: 1px;
 }
 
-.action-button.action-create,
-.action-button.action-search {
-  border-color: #9bc9ff;
-  background: #ecf5ff;
-  color: #337ecc;
-}
-
-.action-button.action-search {
-  border-color: #409eff;
-  background: #409eff;
-  color: #fff;
-}
-
-.action-button.action-search:hover,
-.action-button.action-search:focus {
-  border-color: #337ecc;
-  background: #337ecc;
-  color: #fff;
-}
-
-.action-button.action-edit,
-.table-action-button.action-edit,
-.table-action-button.action-enable {
-  border-color: #b7ebc7;
-  background: #effbf3;
-  color: #3ca96a;
-}
-
-.action-button.action-delete,
-.table-action-button.action-delete {
-  border-color: #ffc4c4;
-  background: #fff1f1;
-  color: #e25b5b;
-}
-
-.action-button.action-reset {
-  border-color: #d9e1eb;
-  background: #fff;
-  color: #64748b;
-}
-
-.action-button.action-bind,
-.table-action-button.action-bind {
-  border-color: #ffdca0;
-  background: #fff9ed;
-  color: #d99a20;
-}
-
-.table-action-button.action-detail {
-  border-color: #b7d8ff;
-  background: #eff7ff;
-  color: #3185df;
-}
-
-.table-action-button.action-primary {
-  border-color: #b7d8ff;
-  background: #eff7ff;
-  color: #3185df;
-}
-
-.table-action-button.action-warning {
-  border-color: #ffd995;
-  background: #fff8e9;
-  color: #d99820;
-}
-
 .table-action-button {
   min-width: auto;
   margin: 2px 3px 2px 0;
@@ -661,8 +406,8 @@ h1 {
   justify-content: flex-start;
   align-items: center;
   width: 100%;
-  /* 工具栏和行内操作均使用 10px 间距，避免组件默认相邻外边距叠加。 */
-  column-gap: 10px !important;
+  /* 工具栏和行内操作使用紧凑间距，避免组件默认相邻外边距叠加。 */
+  column-gap: 3px;
   /* 覆盖组件默认单侧内边距，确保首尾都以所属单元格边线为 12px。 */
   padding-inline: 12px !important;
 }
@@ -678,13 +423,13 @@ h1 {
 }
 
 .table-card .el-table {
-  --el-table-border-color: #e8edf4;
-  --el-table-header-bg-color: #f8fafc;
-  --el-table-row-hover-bg-color: #f7fbff;
+  --el-table-border-color: var(--line);
+  --el-table-header-bg-color: var(--panel);
+  --el-table-row-hover-bg-color: var(--selected);
 }
 
 .table-card .el-table th.el-table__cell {
-  color: #526178;
+  color: var(--muted);
   font-weight: 650;
 }
 
@@ -693,13 +438,13 @@ h1 {
 }
 
 .project-group-name {
-  color: #2f4059;
+  color: var(--ink);
   font-weight: 650;
 }
 
 .project-group-code {
   margin-top: 3px;
-  color: #8190a7;
+  color: var(--muted);
   font-size: 12px;
 }
 
@@ -736,12 +481,12 @@ h1 {
 .permission-selector {
   margin-bottom: 16px;
   padding-bottom: 16px;
-  border-bottom: 1px solid #edf0f5;
+  border-bottom: 1px solid var(--line);
 }
 
 .option-role {
   float: right;
-  color: #8d98aa;
+  color: var(--muted);
   font-size: 12px;
 }
 
@@ -751,10 +496,10 @@ h1 {
   gap: 10px;
   min-height: 44px;
   padding: 10px 12px;
-  border: 1px solid #ffe1d8;
+  border: 1px solid var(--line);
   border-radius: 8px;
-  background: #fff8f5;
-  color: #6d5760;
+  background: var(--panel);
+  color: var(--muted);
   font-size: 13px;
 }
 
@@ -773,7 +518,7 @@ h1 {
 }
 
 .card-title {
-  color: #35425a;
+  color: var(--ink);
   font-size: 14px;
   font-weight: 650;
 }
@@ -783,47 +528,12 @@ h1 {
 }
 
 @media (max-width: 960px) {
-  .app-sidebar {
-    width: 188px !important;
-  }
-
-  .app-main {
-    padding: 18px;
-  }
-
   .stat-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 
 @media (max-width: 720px) {
-  .app-header {
-    height: 54px;
-    padding: 0 14px;
-  }
-
-  .app-sidebar {
-    width: 168px !important;
-  }
-
-  .brand {
-    padding: 0 14px;
-  }
-
-  .brand-subtitle,
-  .header-divider,
-  .header-caption,
-  .header-user > .el-tag {
-    display: none;
-  }
-
-  .header-user {
-    gap: 8px;
-  }
-
-  .app-main {
-    padding: 14px;
-  }
 
   .page-heading,
   .context-selector,

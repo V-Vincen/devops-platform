@@ -1,99 +1,106 @@
 <script setup lang="ts">
-import { computed } from 'vue'
-import {
-  DataBoard,
-  Checked,
-  FolderOpened,
-  Monitor,
-  Setting,
-  Tickets,
-  UserFilled,
-} from '@element-plus/icons-vue'
+import { resourceNameKey } from './context'
+import { useProjectStore } from './stores/project'
+import { provide, computed, ref, watch, nextTick } from 'vue'
+import { House, Folder, Workflow, Rocket, ClipboardCheck, Boxes, Settings, Moon, Sun, LogOut, ArrowLeft, ArrowRight, X, PanelLeft, Layers } from '@lucide/vue'
 import { useRoute, useRouter } from 'vue-router'
+import zh from 'element-plus/es/locale/lang/zh-cn'
+import en from 'element-plus/es/locale/lang/en'
 import { useAuthStore } from './stores/auth'
+import { locale, dark, t } from './preferences'
 
 const route = useRoute()
 const router = useRouter()
-const authStore = useAuthStore()
-const isAdministrator = computed(() => authStore.user?.role === 'ADMIN')
-
+const auth = useAuthStore()
+const login = computed(() => route.name === 'login')
+const modules = [
+  ['/dashboard','主页', House], ['/projects','项目',Folder], ['/pipelines','CI',Workflow],
+  ['/deployments','CD',Rocket], ['/reviews','审批',ClipboardCheck], ['/runtime','运行',Boxes],
+  ['/settings/users','设置',Settings]
+] as const
+const pages = [['/projects','项目列表'],['/environments','环境管理'],['/microservices','微服务管理']]
+const category = computed(() => route.path.endsWith('/services') ? '/microservices' :
+  route.path.endsWith('/environments') ? '/environments' : route.path)
+const active = computed(() => pages.some(([p]) => p === category.value) ? '/projects' : category.value)
+const showTree = computed(() => active.value !== '/dashboard')
+const collapsed = ref(matchMedia('(max-width: 850px)').matches)
+const tabs = ref<{path:string; url:string; label:string; resource?:string}[]>([{path:'/dashboard', url:'/dashboard', label:'工作台'}])
+provide(resourceNameKey, resource=>{
+  const tab=tabs.value.find(item=>item.path===route.path)
+  if (tab) tab.resource=resource
+})
+const current = ref<HTMLElement>()
+const caption = computed(() => pages.find(([p]) => p === category.value)?.[1] ||
+  ({'/dashboard':'工作台','/runtime':'运行管理','/pipelines':'持续集成','/deployments':'持续部署',
+    '/reviews':'发布审批','/settings/users':'用户与权限'} as Record<string,string>)[route.path])
+watch(() => route.fullPath, async () => {
+  if (login.value) { tabs.value.splice(1); return }
+  if (!caption.value) return
+  const entry = {path:route.path, url:route.fullPath, label:caption.value}
+  const existing = tabs.value.find(x => x.path === route.path)
+  if (existing) Object.assign(existing, entry)
+  else tabs.value.push(entry)
+  await nextTick()
+  current.value?.querySelector('.active')?.scrollIntoView({block:'nearest',inline:'nearest'})
+}, { immediate:true })
+watch(() => route.path, () => { if(matchMedia('(max-width: 850px)').matches) collapsed.value = true })
+function matchMediaSmall() { if (matchMedia("(max-width: 850px)").matches) collapsed.value = true }
+function close(index:number) {
+  const [removed] = tabs.value.splice(index,1)
+  if (removed.path === route.path) router.replace(tabs.value[index-1].url)
+}
 async function signOut() {
-  await authStore.signOut()
-  await router.replace('/login')
+  const projects = useProjectStore()
+  try { await auth.signOut() } finally { projects.$reset(); await router.replace('/login') }
 }
 </script>
 
 <template>
-  <router-view v-if="route.name === 'login'" />
-
-  <el-container v-else class="app-shell">
-    <el-aside width="216px" class="app-sidebar">
-      <div class="brand">
-        <div class="brand-mark">D</div>
-        <div>
-          <div class="brand-title">DevOps</div>
-          <div class="brand-subtitle">Test Platform</div>
+  <el-config-provider :locale="locale === 'zh-CN' ? zh : en">
+    <div class="desk" :class="{login}">
+      <header class="top">
+        <Layers class="logo" /><b>DevOps</b>
+        <template v-if="!login">
+          <button v-if="showTree" :aria-expanded="!collapsed" :title="t('资源栏')" :aria-label="t('资源栏')" @click="collapsed=!collapsed"><PanelLeft/></button>
+          <button :title="t('返回')" :aria-label="t('返回')" @click="router.back()"><ArrowLeft/></button>
+          <button :title="t('前进')" :aria-label="t('前进')" @click="router.forward()"><ArrowRight/></button>
+          <div ref="current" class="tabs">
+            <div v-for="(item,i) in tabs" :key="item.path" :class="{active:item.path===route.path}">
+              <router-link :to="item.url" :title="item.url">{{ t(item.label) }}<small v-if="item.resource"> · {{item.resource}}</small></router-link>
+              <button v-if="i" :aria-label="t('关闭')+' '+t(item.label)" :title="t('关闭')" @click="close(i)"><X/></button>
+            </div>
+          </div>
+          <span id="mode"></span>
+        </template>
+        <button class="language" @click="locale=locale==='zh-CN'?'en-US':'zh-CN'">{{locale==='zh-CN'?'English':'中文'}}</button>
+        <button :title="t('切换主题')" :aria-label="t('切换主题')" @click="dark=!dark"><Sun v-if="dark"/><Moon v-else/></button>
+        <template v-if="!login">
+          <span class="account">{{auth.user?.displayName || auth.user?.username}}</span>
+          <button :title="t('退出登录')" :aria-label="t('退出登录')" @click="signOut"><LogOut/></button>
+        </template>
+      </header>
+      <router-view v-if="login"/>
+      <template v-else>
+        <div class="workspace">
+          <nav class="rail">
+            <template v-for="[path,name,icon] in modules" :key="path">
+              <router-link v-if="path!=='/settings/users'||auth.user?.role==='ADMIN'" :to="path" :class="{active:active===path}">
+                <component :is="icon"/>{{['CI','CD'].includes(name)?name:t(name)}}
+              </router-link>
+            </template>
+          </nav>
+          <aside v-show="showTree && !collapsed" class="tree" @click="($event.target as Element).closest('button,a') && matchMediaSmall()">
+            <strong>{{t(caption || '工作台')}}</strong>
+            <template v-if="active==='/projects'">
+              <router-link v-for="[path,name] in pages" :key="path" :to="path" :class="{active:path===category}">{{t(name)}}</router-link>
+              <hr>
+            </template>
+            <div id="resources"></div>
+          </aside>
+          <main class="pane"><router-view :key="route.path"/></main>
         </div>
-      </div>
-
-      <el-menu router :default-active="route.path" :default-openeds="['project-management']" class="app-menu">
-        <el-menu-item index="/dashboard">
-          <el-icon><DataBoard /></el-icon>
-          <span>工作台</span>
-        </el-menu-item>
-        <el-sub-menu index="project-management">
-          <template #title>
-            <el-icon><FolderOpened /></el-icon>
-            <span>项目管理</span>
-          </template>
-          <el-menu-item index="/projects">项目列表</el-menu-item>
-          <el-menu-item index="/environments">环境管理</el-menu-item>
-          <el-menu-item index="/microservices">微服务管理</el-menu-item>
-        </el-sub-menu>
-        <el-menu-item index="/pipelines">
-          <el-icon><Tickets /></el-icon>
-          <span>持续集成</span>
-        </el-menu-item>
-        <el-menu-item index="/deployments">
-          <el-icon><Monitor /></el-icon>
-          <span>持续部署</span>
-        </el-menu-item>
-        <el-menu-item index="/reviews"><el-icon><Checked /></el-icon><span>发布审批</span></el-menu-item>
-        <el-menu-item index="/runtime"><el-icon><Monitor /></el-icon><span>运行管理</span></el-menu-item>
-        <el-sub-menu v-if="isAdministrator" index="system-settings">
-          <template #title>
-            <el-icon><Setting /></el-icon>
-            <span>系统设置</span>
-          </template>
-          <el-menu-item index="/settings/users">
-            <el-icon><UserFilled /></el-icon>
-            用户与权限
-          </el-menu-item>
-        </el-sub-menu>
-        <el-menu-item v-else index="/settings" disabled>
-          <el-icon><Setting /></el-icon>
-          <span>系统设置</span>
-        </el-menu-item>
-      </el-menu>
-    </el-aside>
-
-    <el-container>
-      <el-header class="app-header">
-        <div class="header-context">
-          <div class="header-title">DevOps 控制台</div>
-          <span class="header-divider" />
-          <div class="header-caption">内部测试环境</div>
-        </div>
-        <div class="header-user">
-          <el-tag type="success" effect="light">开发环境</el-tag>
-          <span>{{ authStore.user?.displayName || authStore.user?.username || '未登录' }}</span>
-          <el-button link type="primary" @click="signOut">退出登录</el-button>
-        </div>
-      </el-header>
-
-      <el-main class="app-main">
-        <router-view />
-      </el-main>
-    </el-container>
-  </el-container>
+        <footer class="status"><Layers/> DevOps / {{t(caption || '工作台')}} <span id="selection"></span></footer>
+      </template>
+    </div>
+  </el-config-provider>
 </template>

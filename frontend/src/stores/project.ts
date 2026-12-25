@@ -14,6 +14,7 @@ import {
 
 export const useProjectStore = defineStore('project', {
   state: () => ({
+    request: Symbol(),
     records: [] as Project[],
     total: 0,
     loading: false,
@@ -24,6 +25,7 @@ export const useProjectStore = defineStore('project', {
   }),
   actions: {
     async load() {
+      const request = this.request = Symbol()
       this.loading = true
       try {
         const result = await fetchProjects({
@@ -32,10 +34,11 @@ export const useProjectStore = defineStore('project', {
           current: this.current,
           size: this.size,
         })
+        if (this.request !== request) return
         this.records = result.records
         this.total = result.total
       } finally {
-        this.loading = false
+        if (this.request === request) this.loading = false
       }
     },
 
