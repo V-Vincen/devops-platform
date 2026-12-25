@@ -2,6 +2,8 @@
 
 轻量级自建 DevOps 平台，面向少量开发人员和多套微服务测试环境。
 
+[前端开发规范](docs/FRONTEND_GUIDELINES.md) · [工作台实现与隔离回归](docs/WORKBENCH_UI.md)
+
 ## 当前技术基线
 
 - 前端：Vue 3、TypeScript、Vite、Element Plus、Pinia
